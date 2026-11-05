@@ -7525,31 +7525,35 @@ function mockItems() {
 }
 
 // ---------------- 启动 ----------------
-configurePageMode();
-bind();
-bindPrayer();
-recordRequestedShareVisit();
-renderFocusZone();
-// 用户已经熟悉各栏目：不再自动展示栏目引导、夏窗终章或恢复公告。
-// 115 指控说明属于当前专题，仅首次访问自动出现一次，之后可从页头重新打开。
-scheduleCase115Notice();
-if (IS_LOAN_PAGE) {
-  updateWinterWindowCountdown();
-  setInterval(updateWinterWindowCountdown, 1000);
-  loadLoanWatchHome().finally(() => {
-    const surveyId = requestedSurveyId();
-    if (surveyId) openSurvey(surveyId);
-  });
-} else if (IS_ANALYSIS_PAGE) {
-  loadFirstTeamAnalysisHome();
-} else if (IS_PREVIEW_PAGE) {
-  loadMatchPreviewHome();
-} else if (IS_INTERNATIONALS_PAGE) {
-  loadInternationalDutyHome();
+if (document.body.classList.contains('site-closed')) {
+  document.body.dataset.page = 'closed';
 } else {
-  loadData(false).finally(() => {
-    const surveyId = requestedSurveyId();
-    if (surveyId) openSurvey(surveyId);
-  });
-  setInterval(() => loadData(true), REFRESH_MS);
+  configurePageMode();
+  bind();
+  bindPrayer();
+  recordRequestedShareVisit();
+  renderFocusZone();
+  // 用户已经熟悉各栏目：不再自动展示栏目引导、夏窗终章或恢复公告。
+  // 115 指控说明属于当前专题，仅首次访问自动出现一次，之后可从页头重新打开。
+  scheduleCase115Notice();
+  if (IS_LOAN_PAGE) {
+    updateWinterWindowCountdown();
+    setInterval(updateWinterWindowCountdown, 1000);
+    loadLoanWatchHome().finally(() => {
+      const surveyId = requestedSurveyId();
+      if (surveyId) openSurvey(surveyId);
+    });
+  } else if (IS_ANALYSIS_PAGE) {
+    loadFirstTeamAnalysisHome();
+  } else if (IS_PREVIEW_PAGE) {
+    loadMatchPreviewHome();
+  } else if (IS_INTERNATIONALS_PAGE) {
+    loadInternationalDutyHome();
+  } else {
+    loadData(false).finally(() => {
+      const surveyId = requestedSurveyId();
+      if (surveyId) openSurvey(surveyId);
+    });
+    setInterval(() => loadData(true), REFRESH_MS);
+  }
 }

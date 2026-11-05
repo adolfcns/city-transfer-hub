@@ -9,17 +9,19 @@ const watchdogText = fs.readFileSync('.github/workflows/social-watchdog.yml', 'u
 const watchdog = YAML.parse(watchdogText);
 const workerConfig = fs.readFileSync('cloudflare/wrangler.toml', 'utf8');
 
-test('高频争取计划触发机会，但只在北京时间傍晚到次日早间抓取', () => {
+test('冬窗暂停期关闭自动抓取，只保留手动发布入口', () => {
   assert.match(workerConfig, /crons\s*=\s*\[\]/);
-  assert.deepEqual(workflow.on.schedule, [{ cron: '*/15 * * * *' }]);
+  assert.equal(workflow.on.schedule, undefined);
+  assert.deepEqual(workflow.on.workflow_dispatch, {});
   assert.match(workflowText, /TZ=Asia\/Shanghai date \+%H/);
   assert.match(workflowText, /"\$BEIJING_HOUR" -ge 9/);
   assert.match(workflowText, /"\$BEIJING_HOUR" -le 16/);
   assert.equal(workflow.concurrency['cancel-in-progress'], true);
 });
 
-test('独立看门狗在社媒过期时调用主抓取工作流', () => {
-  assert.deepEqual(watchdog.on.schedule, [{ cron: '7,22,37,52 * * * *' }]);
+test('独立看门狗暂停定时运行，但保留手动检查能力', () => {
+  assert.equal(watchdog.on.schedule, undefined);
+  assert.deepEqual(watchdog.on.workflow_dispatch, {});
   assert.equal(watchdog.permissions.actions, 'write');
   assert.match(watchdogText, /data\.last_success/);
   assert.match(watchdogText, /50 \* 60 \* 1000/);

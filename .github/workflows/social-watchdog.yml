@@ -1,9 +1,6 @@
 name: social-refresh-watchdog
 
 on:
-  schedule:
-    # 与主工作流错开，使用独立的 GitHub 定时注册。
-    - cron: '7,22,37,52 * * * *'
   workflow_dispatch: {}
 
 permissions:

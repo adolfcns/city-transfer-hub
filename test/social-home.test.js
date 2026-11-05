@@ -13,7 +13,7 @@ const workflow = fs.readFileSync('.github/workflows/fetch.yml', 'utf8');
 const config = YAML.parse(fs.readFileSync('config/sources.yaml', 'utf8'));
 
 test('社媒、比赛前瞻、赛后分析与蓝月在外使用四个稳定入口', () => {
-  assert.match(html, /<title>曼城社媒｜跟队记者与蓝月消息源<\/title>/);
+  assert.match(html, /<title>冬窗见｜众志成城 C\.T\.I\.D<\/title>/);
   assert.match(html, /<nav class="page-tabs" id="page-tabs" aria-label="主要页面">/);
   assert.match(html, /id="page-social" href="\.\/" aria-current="page">曼城社媒<\/a>/);
   assert.match(html, /id="page-preview" href="\.\/\?view=preview">比赛前瞻<\/a>/);

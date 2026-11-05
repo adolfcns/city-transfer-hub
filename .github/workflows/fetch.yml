@@ -1,11 +1,7 @@
 name: fetch-and-deploy
 
 on:
-  schedule:
-    # GitHub 的定时任务并不保证准点；每 15 分钟争取一次触发机会。
-    # 下方的新鲜度与北京时间窗口门控保证实际抓取仍约为每小时一次。
-    - cron: '*/15 * * * *'
-  workflow_dispatch: {}       # 手动触发按钮
+  workflow_dispatch: {}       # 暂停期仍保留手动发布入口
   push:
     branches: [main]
 
