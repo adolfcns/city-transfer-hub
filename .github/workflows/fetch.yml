@@ -85,21 +85,24 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     env:
+      SITE_CLOSED: 'true'
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       TWITTER_AUTH_TOKEN: ${{ secrets.TWITTER_AUTH_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
+        if: ${{ env.SITE_CLOSED != 'true' }}
         with:
           node-version: 22
 
       - name: Install deps
+        if: ${{ env.SITE_CLOSED != 'true' }}
         run: npm ci --no-audit --no-fund
 
       # 可信 X 信源池通过本地 RSSHub 读取，不接入 YouTube、Instagram 或图片流。
       - name: Start RSSHub for the social feed
-        if: ${{ env.TWITTER_AUTH_TOKEN != '' }}
+        if: ${{ env.SITE_CLOSED != 'true' && env.TWITTER_AUTH_TOKEN != '' }}
         run: |
           IMG=ghcr.io/diygod/rsshub:latest
           docker pull -q "$IMG" || IMG=docker.io/diygod/rsshub:latest
@@ -123,6 +126,7 @@ jobs:
           fi
 
       - name: Update loan schedule and post-match data
+        if: ${{ env.SITE_CLOSED != 'true' }}
         run: |
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
           BASE="https://${GITHUB_REPOSITORY_OWNER}.github.io/${REPO_NAME}"
@@ -130,6 +134,7 @@ jobs:
           node scripts/fetch-loan-watch.js
 
       - name: Update first-team post-match analysis
+        if: ${{ env.SITE_CLOSED != 'true' }}
         run: |
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
           BASE="https://${GITHUB_REPOSITORY_OWNER}.github.io/${REPO_NAME}"
@@ -137,6 +142,7 @@ jobs:
           node scripts/fetch-first-team-analysis.js
 
       - name: Update international appearances
+        if: ${{ env.SITE_CLOSED != 'true' }}
         run: |
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
           BASE="https://${GITHUB_REPOSITORY_OWNER}.github.io/${REPO_NAME}"
@@ -144,6 +150,7 @@ jobs:
           node scripts/fetch-international-duty.js
 
       - name: Update the trusted social feed
+        if: ${{ env.SITE_CLOSED != 'true' }}
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
@@ -157,9 +164,12 @@ jobs:
       - name: Assemble site
         id: assemble
         run: |
-          mkdir -p site/data
+          mkdir -p site
           cp -r static/. site/
-          cp data/*.json site/data/
+          if [ "$SITE_CLOSED" != "true" ]; then
+            mkdir -p site/data
+            cp data/*.json site/data/
+          fi
           sed -i "s/__BUILD_VERSION__/${GITHUB_SHA}/g" site/index.html
 
       # 主站优先发布：任何备用站故障都不能再阻断 GitHub Pages 更新

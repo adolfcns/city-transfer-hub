@@ -11,6 +11,9 @@ test('暂停期所有页面统一显示冬窗封面', () => {
   assert.match(html, /<title>冬窗见｜众志成城 C\.T\.I\.D<\/title>/);
   assert.match(html, /class="winter-closure"/);
   assert.match(html, /id="winter-closure-title">冬窗见<\/h1>/);
+  const cover = html.match(/<main class="winter-closure"[\s\S]*?<\/main>/)?.[0] || '';
+  assert.match(cover, /man-city-crest\.svg/);
+  assert.match(cover, /众志成城 · C\.T\.I\.D/);
   assert.match(css, /body\.site-closed > :not\(\.winter-closure\):not\(script\)/);
   assert.match(css, /etihad-night-hero\.webp/);
 });

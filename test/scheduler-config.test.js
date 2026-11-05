@@ -17,6 +17,9 @@ test('冬窗暂停期关闭自动抓取，只保留手动发布入口', () => {
   assert.match(workflowText, /"\$BEIJING_HOUR" -ge 9/);
   assert.match(workflowText, /"\$BEIJING_HOUR" -le 16/);
   assert.equal(workflow.concurrency['cancel-in-progress'], true);
+  assert.match(workflowText, /SITE_CLOSED: 'true'/);
+  assert.match(workflowText, /if: \$\{\{ env\.SITE_CLOSED != 'true' \}\}/);
+  assert.match(workflowText, /if \[ "\$SITE_CLOSED" != "true" \]; then/);
 });
 
 test('独立看门狗暂停定时运行，但保留手动检查能力', () => {
