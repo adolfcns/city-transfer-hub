@@ -162,7 +162,12 @@ async function loadFeed(){
       if(!/^https:\/\//i.test(i.url)||!i.text||!/^[\w-]+$/.test(i.id))continue;
       const body=i.text_zh||i.text;
       const t=i.text+' '+body;
-      const type=/\b11[45]\b|financial rules|英超指控|财务案/i.test(t)?'114专题':/离队|租借|卖出|外租|leave city|depart/i.test(t)?'离队':/引援|签下|报价|转会|target|signing|transfer/i.test(t)?'引援':'社媒';
+      const financial=/\b11[45]\b|financial rules|英超指控|财务案|上诉|独立委员会/i.test(t);
+      const city=/曼城|蓝月|man\s*city|manchester city|mcfc|马雷斯卡|多库|哈兰德|格瓦迪奥尔|多纳鲁马|福登|谢尔基|胡萨诺夫|塞梅尼奥|布阿迪|格伊|奥赖利|马尔穆什|艾特.努里|科瓦契奇|萨维尼奥|罗德里\b/i.test(t);
+      const dedicated=['city_chief','city_xtra','city_report','etihad_intel','fpl_maine_road','mcfcous'].includes(i.source_key);
+      if(!city&&!financial&&!(dedicated&&/训练|比赛|首发|替补|英超|赛季|球员|球队|进球|联赛|中场|门将|转会|签约|加盟/.test(body)))continue;
+      if(/他妈的|混蛋|傻逼|废物|彻头彻尾的骗子/.test(body))continue;
+      const type=financial?'114专题':/年前的今天|历史上的今天|on this day/i.test(t)?'回顾':/离开曼城|离队|租借|卖出|外租|leave city|depart/i.test(t)?'离队':/续约|长期合同/.test(t)?'续约':/引援|签下|报价|转会|target|signing|transfer/i.test(t)?'引援':'社媒';
       entries.push({live:true,id:'x_'+i.id,body,title:body,type,url:i.url,source:i.source_name_zh||i.source_name,itk:i.tier==='ITK',time:new Date(i.published_at).toLocaleString('zh-CN')});
     }
     syncLabel=entries.length?'社媒最新发布：'+entries[0].time:'暂无社媒更新 · 以下为编辑选读';

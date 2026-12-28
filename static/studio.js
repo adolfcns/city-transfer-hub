@@ -37,14 +37,17 @@ async function frontPage(){
     x.drawImage(crest,60,47,98,98);
     print('C.T.I.D   /   CITY PRESS',186,111,34,sky);
     print('曼城头版',56,266,104,'white',900);
-    const fresh=entries.filter(i=>i.body.length>12 && i.source).slice(0,3);
+    const fresh=entries.filter(i=>i.type!=='回顾' && i.body.length>22 && i.source).slice(0,3);
     const stamp=fresh.length?fresh[0].time.split(' ')[0]:'2026.12';
     print((fresh.length?'社媒摘选  /  ':'冬窗特刊  /  ')+stamp,632,263,30,'white');
-    let y=400;
+    let y=393;
     const clips=fresh.map(i=>{
-      const chars=Array.from(i.body.replace(/\s+/g,' ').trim());
-      const cut=Math.min(20,chars.length);
-      return {...i,source:String(i.source).slice(0,20),title:chars.slice(0,cut).join(''),body:chars.slice(cut,96).join('')+(chars.length>96?'…':'')};
+      const text=i.body.replace(/https?:\/\/\S+/g,'').replace(/#ManCity/ig,'曼城').replace(/\s+/g,' ').trim();
+      const first=text.match(/^.{8,34}?[。！？]/u)?.[0];
+      const headline=first||({'引援':'冬窗引援动态','离队':'球员去向','114专题':'曼城财务案','续约':'续约动态'}[i.type]||'曼城队内动态');
+      const rest=first?text.slice(first.length).trim():text;
+      const body=Array.from(rest).slice(0,82).join('')+(Array.from(rest).length>82?'…':'');
+      return {...i,source:String(i.source).slice(0,20),title:headline,body};
     });
     for(const i of [...clips,reports[1],reports[0],reports[3]].slice(0,3)){
       print(i.source+'   /   '+i.time,60,y,28,'#086b94');
@@ -56,9 +59,9 @@ async function frontPage(){
         }
         print(line,60,top,size,ink,weight);return top;
       };
-      y=wrap(i.title,42,800,y+62,53);
-      y=wrap(i.body,30,500,y+50,42);
-      x.fillStyle='#c5d9e7';x.fillRect(60,y+32,960,2);y+=83;
+      y=wrap(i.title,41,800,y+55,48);
+      y=wrap(i.body,29,500,y+43,37);
+      x.fillStyle='#c5d9e7';x.fillRect(60,y+24,960,2);y+=70;
     }
     block(ink,1250,250);
     print('因为曼城而相聚，因为足球而留下。',54,1330,36,'white');
