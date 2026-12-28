@@ -26,6 +26,15 @@ body main.wrap{padding-bottom:64px}
 #pitch canvas{display:block;width:100%;border-radius:10px;touch-action:none;user-select:none}
 #pitch input{width:100px}
 .poster{width:100%;display:block}
+#gateway{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:10px 0;color:#124667;font-size:14px;font-weight:650}
+#gateway summary{cursor:pointer;padding:6px 0}
+#gateway details[open]{flex-basis:100%;order:3;background:white;padding:8px 14px;border-radius:12px}
+#gateway input{font-size:16px;width:145px}
+#main-site{background:#06466d;color:white;padding:10px 14px;border-radius:10px}
+#red-poster{margin-left:auto}
+#pin-note{font-size:13px}
+#pin-form[hidden]{display:none}
+#invites .my-pin{font-size:23px;color:#07476c;letter-spacing:2px}
 .output p,.tip,.sync{color:#506a80;font-size:13px;margin:6px 0}
 #room{margin:16px 0}
 #threads,#list,.row,.output{overflow-wrap:anywhere}

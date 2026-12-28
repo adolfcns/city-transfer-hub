@@ -585,6 +585,7 @@ async function winterRewards(env, request, body) {
   const db=env.DB, now=Date.now(), open=now<Date.parse('2027-02-01T23:00:00Z');
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS winter_members (voter TEXT PRIMARY KEY, code TEXT UNIQUE, joined INTEGER, network TEXT, ref TEXT, credited INTEGER)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS winter_pins (pin TEXT PRIMARY KEY, owner TEXT UNIQUE NOT NULL)'),
     db.prepare('CREATE INDEX IF NOT EXISTS winter_ref ON winter_members(ref,credited)'),
     db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS winter_dedupe ON winter_members(ref,network) WHERE ref IS NOT NULL')
   ]);
@@ -598,13 +599,35 @@ async function winterRewards(env, request, body) {
     await db.batch([db.prepare(insert).bind(voter,code,now,network,ref?.code||null),db.prepare(insert).bind(voter,code,now,network,null)]);
     member=await db.prepare('SELECT code,joined,ref,credited FROM winter_members WHERE voter=?').bind(voter).first();
   }
+  const midnight=Math.floor((now+28800000)/86400000)*86400000-28800000;
+  const eligible=()=>Boolean(open&&member&&!member.ref&&member.joined>=midnight);
+  let accepted=false, pin='';
+  if(eligible()&&/^\d{4}$/.test(body.claim||'')){
+    // Only the first binding wins, including simultaneous link/code attempts.
+    const result=await db.prepare(`UPDATE OR IGNORE winter_members SET ref=(
+      SELECT m.code FROM winter_pins p JOIN winter_members m ON m.code=p.owner
+      WHERE p.pin=? AND m.voter<>? AND m.network<>? AND m.network<>winter_members.network
+    ) WHERE voter=? AND ref IS NULL AND joined>=? RETURNING ref`)
+      .bind(String(body.claim),voter,network,voter,midnight).first();
+    accepted=!!result?.ref;
+    member=await db.prepare('SELECT code,joined,ref,credited FROM winter_members WHERE voter=?').bind(voter).first();
+  }
+  if(open&&member&&body.issue===true){
+    // Allocate only to sharers. Find the next free slot even near capacity.
+    await db.prepare(`INSERT OR IGNORE INTO winter_pins(pin,owner)
+      SELECT printf('%04d',slot),? FROM (
+        SELECT ? AS slot UNION ALL SELECT 0 UNION ALL SELECT CAST(pin AS INTEGER)+1 FROM winter_pins
+      ) WHERE slot<10000 AND NOT EXISTS (SELECT 1 FROM winter_pins WHERE pin=printf('%04d',slot))
+      AND NOT EXISTS (SELECT 1 FROM winter_pins WHERE owner=?) LIMIT 1`)
+      .bind(member.code,crypto.getRandomValues(new Uint32Array(1))[0]%10000,member.code).run();
+    pin=(await db.prepare('SELECT pin FROM winter_pins WHERE owner=?').bind(member.code).first())?.pin||'';
+  }
   if(open&&member?.ref&&!member.credited&&body.read===true){
-    const midnight=Math.floor((now+28800000)/86400000)*86400000-28800000;
     await db.prepare('UPDATE winter_members SET credited=? WHERE voter=? AND joined<? AND credited IS NULL AND NOT EXISTS (SELECT 1 FROM winter_members WHERE code=? AND network=?)').bind(now,voter,midnight,member.ref,network).run();
   }
   const top=await db.prepare('SELECT ref AS code,COUNT(*) AS n FROM winter_members WHERE ref IS NOT NULL AND credited IS NOT NULL GROUP BY ref ORDER BY n DESC,MAX(credited),ref LIMIT 10').all();
   const stats=await db.prepare('SELECT COUNT(*) AS visits,COUNT(credited) AS valid FROM winter_members WHERE ref=?').bind(member?.code||'').first();
-  return {ok:true,open,code:member?.code||'',...stats,top:top.results};
+  return {ok:true,open,code:member?.code||'',pin,accepted,bound:!!member?.ref,eligible:eligible(),...stats,top:top.results};
 }
 
 async function readSurveyBallot(env, pollId, voterId) {

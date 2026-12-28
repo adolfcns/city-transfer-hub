@@ -19,6 +19,44 @@ function exportPNG(canvas,name,host){
   const img=new Image();img.src=url;img.alt=name;img.className='poster';
   host.replaceChildren(share,a,hint,img);
 }
+async function redPoster(){
+  show('小红书分享图','<div class="output">正在生成专属海报…</div>');
+  const host=$('.output');
+  try{
+    const {pin,open}=await refreshRewards(false,'',true);
+    if(!open||!pin){host.textContent='邀请码暂不可用，请使用功勋榜的专属链接。';return}
+    const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1440;
+    const ctx=canvas.getContext('2d'),navy='#06253f',blue='#9be1ff';
+    const [crest,stadium]=await Promise.all(['man-city-crest.svg','etihad-night-hero.webp'].map(async file=>{
+      const image=new Image();image.src='assets/'+file;await image.decode();return image;
+    }));
+    const text=(s,x,y,size,color='white',weight=750,width=950)=>{
+      ctx.font=weight+' '+size+'px "Microsoft YaHei",system-ui,sans-serif';
+      ctx.fillStyle=color;ctx.fillText(s,x,y,width);
+    };
+    ctx.fillStyle=navy;ctx.fillRect(0,0,1080,1440);
+    const scale=Math.max(1080/stadium.width,610/stadium.height);
+    ctx.drawImage(stadium,1080-stadium.width*scale,0,stadium.width*scale,stadium.height*scale);
+    const shade=ctx.createLinearGradient(0,0,0,610);
+    shade.addColorStop(0,'#001e3866');shade.addColorStop(.45,'#001e3844');shade.addColorStop(1,navy);
+    ctx.fillStyle=shade;ctx.fillRect(0,0,1080,610);
+    ctx.drawImage(crest,66,55,100,100);text('众志成城   /   C.T.I.D',190,121,40);
+    text('只看曼城，',60,390,110);text('好好聊球。',60,520,110,blue);
+    text('曼城球迷自己做的冬窗情报站',66,615,48);
+    [['跟队消息','中文看消息，原文查出处。'],['转会追踪','谁要来，谁要走，传到哪一步了？'],['球迷战术板','自己摆阵，跟城迷聊聊这球怎么踢。']].forEach(([title,body],i)=>{
+      const y=740+i*116;
+      ctx.fillStyle='#31536d';ctx.fillRect(66,y-74,948,2);
+      text(title,66,y,40,blue);text(body,345,y,36,'white',500,668);
+    });
+    ctx.fillStyle='#e7f7ff';ctx.beginPath();ctx.roundRect(54,1045,972,263,32);ctx.fill();
+    text('浏览器打开备用站',89,1111,32,navy);
+    text(backupHost,89,1182,46,navy,800,620);
+    text('邀请码',796,1111,32,navy);text(pin,768,1190,68,'#006592');
+    text('点「有邀请码？」填入四位数字，前往主站确认。',89,1262,32,navy,550);
+    text('因为曼城而相聚，因为足球而留下。',66,1390,38,blue);
+    exportPNG(canvas,'众志成城-曼城冬窗情报站-'+pin,host);
+  }catch{host.textContent='暂时无法生成分享图，请检查网络后重试。'}
+}
 async function frontPage(){
   if(!rewardInfo)try{await refreshRewards()}catch{return notice('邀请服务暂不可用，请刷新重试')}
   show('曼城头版','<div class="output">正在排版…</div>');
