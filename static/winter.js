@@ -180,3 +180,29 @@ async function loadFeed(){
 }
 loadFeed();
 startRewards();
+
+const prayer=$('#city-prayer');
+let prayerRequest=0;
+async function syncPrayer(hit=false){
+  const seq=++prayerRequest;
+  if(hit){
+    prayer.disabled=true;
+    navigator.vibrate?.(25);
+  }
+  try{
+    const r=await fetch('https://city-transfer-hub.pages.dev/prayer',{
+      method:hit?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(8000)
+    });
+    const {count}=await r.json();
+    if(seq!==prayerRequest)return;
+    if(!Number.isSafeInteger(count)||count<0||(!r.ok&&r.status!==429))throw Error();
+    const next=(Math.floor(count/1000)+1)*1000;
+    $('#prayer-count').textContent='全站 '+count.toLocaleString('zh-CN')+' 次\n距 '+next.toLocaleString('zh-CN')+' 还差 '+(next-count)+' 次';
+    if(hit)notice(r.ok?'咚！蓝月好运 +1 💙':'慢一点，再敲一下 💙');
+  }catch{
+    if(seq===prayerRequest)$('#prayer-count').textContent='全站计数暂不可用';
+    if(hit)notice('暂时无法确认计数，请稍后刷新');
+  }finally{if(hit)prayer.disabled=false}
+}
+prayer.onclick=()=>syncPrayer(true);
+syncPrayer();
