@@ -1,4 +1,5 @@
 const homeURL='https://adolfcns.github.io/city-transfer-hub/';
+const shareIntro='只看曼城，不用四处找消息：跟队报道有中文、有原文，聊战术还能自己排阵。';
 function exportPNG(canvas,name,host){
   const url=canvas.toDataURL('image/png');
   const a=document.createElement('a');
@@ -37,10 +38,11 @@ async function frontPage(){
     x.drawImage(bg,0,0,1080,340);block('#001f3baa',0,340);
     x.drawImage(crest,60,47,98,98);
     print('C.T.I.D   /   CITY PRESS',186,111,34,sky);
-    print('曼城头版',56,266,104,'white',900);
+    print('曼城头版',56,238,94,'white',900);
+    print(shareIntro,60,305,27,'white');
     const fresh=entries.filter(i=>i.type!=='回顾' && i.body.length>22 && i.source).slice(0,3);
     const stamp=fresh.length?fresh[0].time.split(' ')[0]:'2026.12';
-    print((fresh.length?'社媒摘选  /  ':'冬窗特刊  /  ')+stamp,632,263,30,'white');
+    print((fresh.length?'社媒摘选  /  ':'冬窗特刊  /  ')+stamp,632,235,30,'white');
     let y=393;
     const clips=fresh.map(i=>{
       const text=i.body.replace(/https?:\/\/\S+/g,'').replace(/#ManCity/ig,'曼城').replace(/\s+/g,' ').trim();

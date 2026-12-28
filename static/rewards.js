@@ -22,6 +22,7 @@ function renderRewards(){
   target.replaceChildren();
   const add=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;target.append(e);return e};
   add('small',open?'分享奖励进行中':'活动已截止 · 等待核验');
+  add('p',shareIntro).className='share-intro';
   add('h2','有效邀请 '+valid+' 人 · 待回访 '+(visits-valid)+' 人');
   if(code)add('p','我的编号：'+code+' · 请保留当前浏览器数据');
   if(open&&code){
@@ -29,7 +30,17 @@ function renderRewards(){
     const actions=add('div','');actions.className='boardTools';
     const copy=add('button','复制专属链接');copy.onclick=async()=>{try{await navigator.clipboard.writeText(input.value);notice('已复制专属邀请链接')}catch{input.select();notice('长按选中内容复制')}};
     const img=add('button','分享头版二维码');img.onclick=frontPage;
-    actions.append(copy,img);
+    const invite=add('button','复制介绍和链接');
+    invite.onclick=async()=>{
+      const text=shareIntro+'\n'+input.value;
+      try{await navigator.clipboard.writeText(text);notice('已复制网站介绍和专属链接')}
+      catch{
+        let area=target.querySelector('textarea');
+        if(!area){area=add('textarea','');area.readOnly=true;area.rows=5;area.style.width='100%'}
+        area.value=text;area.focus();area.select();notice('请长按复制介绍和链接');
+      }
+    };
+    actions.append(invite,img,copy);
   }
   add('h3','有效邀请榜 · 前十名');
   if(!top.length)add('p','还没有完成跨日回访的邀请。');

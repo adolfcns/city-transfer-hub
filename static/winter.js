@@ -143,7 +143,7 @@ document.addEventListener('click',async e=>{
     if(set===follows)detail(i);
   }
   if(action==='share'){
-    const text=i.url?i.title+'｜'+i.source+' '+i.url+'\n曼城冬窗情报站 '+inviteURL():'【曼城冬窗情报站 · 模拟消息，非真实报道】'+i.title+'。'+i.body;
+    const text=i.url?i.title+'｜'+i.source+' '+i.url+'\n\n'+shareIntro+'\n'+inviteURL():'【曼城冬窗情报站 · 模拟消息，非真实报道】'+i.title+'。'+i.body;
     try{
       if(navigator.share)await navigator.share({text});
       else{await navigator.clipboard.writeText(text);$('dialog').close();notice(i.url?'已复制标题与原文链接':'已复制，含模拟消息标识')}
