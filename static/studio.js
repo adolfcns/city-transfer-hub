@@ -41,18 +41,18 @@ async function redPoster(){
     shade.addColorStop(0,'#001e3866');shade.addColorStop(.45,'#001e3844');shade.addColorStop(1,navy);
     ctx.fillStyle=shade;ctx.fillRect(0,0,1080,610);
     ctx.drawImage(crest,66,55,100,100);text('众志成城   /   C.T.I.D',190,121,40);
-    text('只看曼城，',60,390,110);text('好好聊球。',60,520,110,blue);
-    text('曼城球迷自己做的冬窗情报站',66,615,48);
-    [['跟队消息','中文看消息，原文查出处。'],['转会追踪','谁要来，谁要走，传到哪一步了？'],['球迷战术板','自己摆阵，跟城迷聊聊这球怎么踢。']].forEach(([title,body],i)=>{
+    text('曼城都报价了？',60,390,106);text('我看原文写的「有意」啊。',60,513,76,blue);
+    text('怕漏消息，又懒得翻十几个号，我做了个曼城小站。',66,615,39);
+    [['跟队记者','谁说的、原话怎么说，点开就能看。'],['冬窗进展','从传出绯闻到正式报价，追着看。'],['战术板','真买来了，你让他顶谁的位置？']].forEach(([title,body],i)=>{
       const y=740+i*116;
       ctx.fillStyle='#31536d';ctx.fillRect(66,y-74,948,2);
       text(title,66,y,40,blue);text(body,345,y,36,'white',500,668);
     });
     ctx.fillStyle='#e7f7ff';ctx.beginPath();ctx.roundRect(54,1045,972,263,32);ctx.fill();
-    text('浏览器打开备用站',89,1111,32,navy);
-    text(backupHost,89,1182,46,navy,800,620);
+    text('浏览器地址栏输入：「点」换成英文句点 .',89,1111,31,navy);
+    text(backupHost.replaceAll('.','点'),89,1182,44,navy,800,640);
     text('邀请码',796,1111,32,navy);text(pin,768,1190,68,'#006592');
-    text('点「有邀请码？」填入四位数字，前往主站确认。',89,1262,32,navy,550);
+    text('点「有邀请码？」填右边的数字，再去主站确认。',89,1262,32,navy,550);
     text('因为曼城而相聚，因为足球而留下。',66,1390,38,blue);
     exportPNG(canvas,'众志成城-曼城冬窗情报站-'+pin,host);
   }catch{host.textContent='暂时无法生成分享图，请检查网络后重试。'}
