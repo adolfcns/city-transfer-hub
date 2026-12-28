@@ -41,9 +41,9 @@ async function redPoster(){
     shade.addColorStop(0,'#001e3866');shade.addColorStop(.45,'#001e3844');shade.addColorStop(1,navy);
     ctx.fillStyle=shade;ctx.fillRect(0,0,1080,610);
     ctx.drawImage(crest,66,55,100,100);text('众志成城   /   C.T.I.D',190,121,40);
-    text('曼城都报价了？',60,390,106);text('我看原文写的「有意」啊。',60,513,76,blue);
-    text('怕漏消息，又懒得翻十几个号，我做了个曼城小站。',66,615,39);
-    [['跟队记者','谁说的、原话怎么说，点开就能看。'],['冬窗进展','从传出绯闻到正式报价，追着看。'],['战术板','真买来了，你让他顶谁的位置？']].forEach(([title,body],i)=>{
+    text('曼城冬窗消息',60,380,112);text('一页看完',60,513,116,blue);
+    text('不用挨个刷账号，在这里就能看曼城跟队报道的中文翻译。',66,615,36);
+    [['转会追踪','曼城想买谁？报了多少？谈到哪了？'],['消息来源','谁报的？原话怎么说？点开就能看。'],['战术室','排出你的首发，和城迷聊聊怎么踢。']].forEach(([title,body],i)=>{
       const y=740+i*116;
       ctx.fillStyle='#31536d';ctx.fillRect(66,y-74,948,2);
       text(title,66,y,40,blue);text(body,345,y,36,'white',500,668);
