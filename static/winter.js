@@ -156,11 +156,15 @@ window.addEventListener('hashchange',()=>{filter='全部';query='';render();wind
 let syncLabel='正在读取社媒动态…';
 render();
 syncForum().catch(()=>{$('.member').textContent='等级暂不可用';});
+let loadingFeed=false,lastCheck=0;
 async function loadFeed(){
+  if(loadingFeed||document.hidden||Date.now()-lastCheck<60000)return;
+  loadingFeed=true;lastCheck=Date.now();
   try{
-    const response=await fetch('data/social-feed.json',{cache:'no-store'});
+    const response=await fetch('data/social-feed.json',{cache:'no-store',signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw Error();
     const feed=await response.json();
+    const next=[];
     for(const i of feed.items){
       if(!/^https:\/\//i.test(i.url)||!i.text||!/^[\w-]+$/.test(i.id))continue;
       const body=i.text_zh||i.text;
@@ -171,14 +175,19 @@ async function loadFeed(){
       if(!city&&!financial&&!(dedicated&&/训练|比赛|首发|替补|英超|赛季|球员|球队|进球|联赛|中场|门将|转会|签约|加盟/.test(body)))continue;
       if(/他妈的|混蛋|傻逼|废物|彻头彻尾的骗子/.test(body))continue;
       const type=financial?'114专题':/年前的今天|历史上的今天|on this day/i.test(t)?'回顾':/离开曼城|离队|租借|卖出|外租|leave city|depart/i.test(t)?'离队':/续约|长期合同/.test(t)?'续约':/引援|签下|报价|转会|target|signing|transfer/i.test(t)?'引援':'社媒';
-      entries.push({live:true,id:'x_'+i.id,body,title:body,type,url:i.url,source:i.source_name_zh||i.source_name,itk:i.tier==='ITK',time:new Date(i.published_at).toLocaleString('zh-CN')});
+      next.push({live:true,id:'x_'+i.id,body,title:body,type,url:i.url,source:i.source_name_zh||i.source_name,itk:i.tier==='ITK',time:new Date(i.published_at).toLocaleString('zh-CN')});
     }
-    syncLabel=entries.length?'社媒最新发布：'+entries[0].time:'暂无社媒更新 · 以下为编辑选读';
-  }catch{syncLabel='社媒暂未连接 · 以下为编辑选读'}
+    entries.splice(0,entries.length,...next);
+    const synced=feed.last_success||feed.generated_at;
+    syncLabel=(synced?'最近同步：'+new Date(synced).toLocaleString('zh-CN')+' · ':'')+(entries.length?'最新发帖：'+entries[0].time:'暂无社媒更新 · 以下为编辑选读');
+  }catch{syncLabel=entries.length?'同步暂时失败 · 保留上次消息':'社媒暂未连接 · 以下为编辑选读'}
+  finally{loadingFeed=false}
   if(['news','track','mine','case'].includes(page())&&!$('#content input:focus'))render();
   else if($('.sync'))$('.sync').textContent=syncLabel;
 }
 loadFeed();
+setInterval(loadFeed,5*60000);
+document.addEventListener('visibilitychange',loadFeed);
 startRewards();
 
 const prayer=$('#city-prayer');

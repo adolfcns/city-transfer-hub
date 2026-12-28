@@ -1,6 +1,6 @@
 // 触发代理 + 定时器（Cloudflare Worker）
 // 作用一：网页访客点 ⚡ → 请求本 Worker → Worker 用藏在服务端的令牌触发 GitHub 抓取。
-// 作用二：Cloudflare 定时器（Cron Trigger）每小时自动触发一次赛程检查，不依赖 GitHub 自己的定时器。
+// 作用二：Cloudflare 定时器按 wrangler.toml 的半小时计划触发社媒同步。
 // 令牌永不暴露给访客。
 //
 // 部署步骤（免费）：
@@ -8,7 +8,7 @@
 //   2. Worker → Settings → Variables and Secrets → Add：
 //        Type: Secret   Name: GH_PAT   Value: （fine-grained 令牌，只授本仓库 Actions 读写）
 //   3. Worker → Settings → Triggers（或 Trigger Events）→ Cron Triggers → Add Cron Trigger
-//        填： 15 * * * *   （每小时 15 分）→ Add / Deploy
+//        使用 wrangler.toml 中的 UTC 表达式
 //   4. 把 Worker 地址填进 static/app.js 的 TRIGGER_ENDPOINT（已填）
 
 const REPO = 'adolfcns/city-transfer-hub';
@@ -1103,11 +1103,17 @@ export default {
     return new Response(JSON.stringify({ ok: false, status: res.status }), { status: 502, headers: cors });
   },
 
-  // 预留给将来重新启用 Cron Trigger；当前 wrangler.toml 不配置自动定时器。
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
+      const now=Date.now(),hour=new Date(now).getUTCHours();
+      if(hour>0&&hour<9)return;
+      try {
+        const status=await fetch('https://city-transfer-hub.pages.dev/data/social-status.json?t='+now,{signal:AbortSignal.timeout(8000)});
+        const age=now-Date.parse((await status.json()).last_success);
+        if(status.ok&&age>=0&&age<20*60000)return;
+      } catch { /* Missing mirror data must not suppress a refresh. */ }
       const response = await triggerGitHub(env);
-      if (response.status !== 204) {
+      if (!response.ok) {
         throw new Error(`GitHub workflow dispatch failed: HTTP ${response.status}`);
       }
     })());

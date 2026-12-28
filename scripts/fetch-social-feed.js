@@ -256,6 +256,7 @@ export async function buildSocialFeed() {
   await mkdir(DATA_DIR, { recursive: true });
   await writeFile(resolve(DATA_DIR, 'social-feed.json'), JSON.stringify({
     generated_at: generatedAt,
+    last_success: latestSuccess(statuses, previousStatus),
     checked_at: now,
     twitter_enabled: Boolean(rsshubUrl),
     sources: sourceCatalog,

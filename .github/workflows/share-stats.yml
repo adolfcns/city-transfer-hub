@@ -2,6 +2,11 @@ name: Hidden share stats
 
 on:
   workflow_dispatch:
+    inputs:
+      winter:
+        type: boolean
+        default: false
+        description: 'Only show aggregate winter invitation counts'
 
 permissions:
   contents: read
@@ -13,7 +18,12 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      - name: Winter invitation totals
+        if: inputs.winter
+        run: |
+          npx --yes wrangler@4 d1 execute city-reactions --remote --json --command "SELECT COUNT(ref) AS bound, COUNT(credited) AS credited, COUNT(DISTINCT ref) AS inviters FROM winter_members" | jq -ce '.[0].results[0]'
       - name: Query private D1 share counters
+        if: ${{ !inputs.winter }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "::error::Cloudflare credentials are unavailable"

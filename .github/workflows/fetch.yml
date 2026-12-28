@@ -3,7 +3,7 @@ name: fetch-and-deploy
 on:
   workflow_dispatch: {}
   schedule:
-    - cron: '17 0,9-23 * * *'
+    - cron: '13,43 0,9-23 * * *'
   push:
     branches: [main]
 
@@ -12,10 +12,10 @@ permissions:
   pages: write
   id-token: write
 
-# 防止重叠运行；新任务会清理超过正常时长仍未结束的旧任务，避免整条队列永久堵塞
+# 延迟到达的兜底检查不能中断正在抓取或发布的任务。
 concurrency:
   group: fetch-deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   freshness-check:
@@ -47,10 +47,7 @@ jobs:
 
           DECISION="$(node --input-type=module <<'NODE'
           const checks = [
-            { name: 'Loan-watch', url: process.env.LOAN_DATA_URL, maxAge: 90 * 60 * 1000, fields: ['checked_at', 'generated_at'] },
-            { name: 'Social', url: process.env.SOCIAL_STATUS_URL, maxAge: 50 * 60 * 1000, fields: ['last_success'] },
-            { name: 'First-team analysis', url: process.env.FIRST_TEAM_ANALYSIS_URL, maxAge: 50 * 60 * 1000, fields: ['checked_at', 'generated_at'] },
-            { name: 'International duty', url: process.env.INTERNATIONAL_DUTY_URL, maxAge: 50 * 60 * 1000, fields: ['checked_at', 'generated_at'] },
+            { name: 'Social', url: process.env.SOCIAL_STATUS_URL, maxAge: 20 * 60 * 1000, fields: ['last_success'] },
           ];
           let shouldRun = false;
           for (const check of checks) {
@@ -73,7 +70,7 @@ jobs:
           )"
           echo "should_run=$DECISION" >> "$GITHUB_OUTPUT"
           if [ "$DECISION" = "true" ]; then
-            echo "Loan, social, first-team analysis, or international-duty data needs an update; run the scheduled job"
+            echo "Social feed needs an update; run the scheduled job"
           else
             echo "All scheduled data is fresh; skip the redundant check"
           fi
@@ -177,9 +174,13 @@ jobs:
             mkdir -p site/data
             cp static/winter.html site/index.html
             if [ ! -s data/social-feed.json ]; then
-              curl -fsSL --max-time 15 "https://adolfcns.github.io/city-transfer-hub/data/social-feed.json" -o data/social-feed.json || curl -fsSL --max-time 15 "https://city-transfer-hub.pages.dev/data/social-feed.json" -o data/social-feed.json || echo '{"items":[]}' > data/social-feed.json
-              if ! jq -e '.items | type == "array"' data/social-feed.json > /dev/null; then echo '{"items":[]}' > data/social-feed.json; fi
-              curl -fsSL --max-time 15 "https://adolfcns.github.io/city-transfer-hub/data/social-status.json" -o data/social-status.json || true
+              for base in https://adolfcns.github.io/city-transfer-hub https://city-transfer-hub.pages.dev; do
+                if curl -fsSL --max-time 15 "$base/data/social-feed.json?run=$GITHUB_RUN_ID" -o data/social-feed.json && jq -e '.items | type == "array"' data/social-feed.json >/dev/null; then
+                  curl -fsSL --max-time 15 "$base/data/social-status.json?run=$GITHUB_RUN_ID" -o data/social-status.json || true
+                  break
+                fi
+              done
+              jq -e '.items | type == "array"' data/social-feed.json >/dev/null || exit 1
             fi
             cp data/social-feed.json site/data/
             if [ -f data/social-status.json ]; then cp data/social-status.json site/data/; fi
