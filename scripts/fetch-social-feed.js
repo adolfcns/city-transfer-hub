@@ -98,7 +98,7 @@ export function selectSocialSources(config) {
 
 export function isCase115Post(text) {
   const value = htmlToText(text || '');
-  if (/\b115\b/i.test(value)) return true;
+  if (/\b11[45]\b/i.test(value)) return true;
   const isCityCase = /\b(?:manchester city|man city|mcfc|cityzens)\b/i.test(value);
   const hasCaseLanguage = /\b(?:charges?|allegations?|breaches?|independent commission|tribunal|verdict|ruling|appeal|sanctions?|punishment|points? deduction|relegation|expulsion|financial rules?|premier league case)\b/i.test(value);
   return isCityCase && hasCaseLanguage;

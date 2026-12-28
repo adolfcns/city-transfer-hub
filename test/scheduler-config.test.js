@@ -9,15 +9,16 @@ const watchdogText = fs.readFileSync('.github/workflows/social-watchdog.yml', 'u
 const watchdog = YAML.parse(watchdogText);
 const workerConfig = fs.readFileSync('cloudflare/wrangler.toml', 'utf8');
 
-test('冬窗暂停期关闭自动抓取，只保留手动发布入口', () => {
+test('冬窗仅在北京时间17至8点定时更新社媒', () => {
   assert.match(workerConfig, /crons\s*=\s*\[\]/);
-  assert.equal(workflow.on.schedule, undefined);
+  assert.equal(workflow.on.schedule[0].cron, '17 0,9-23 * * *');
+  assert.match(workflowText, /cp static\/winter.html site\/index.html/);
   assert.deepEqual(workflow.on.workflow_dispatch, {});
   assert.match(workflowText, /TZ=Asia\/Shanghai date \+%H/);
   assert.match(workflowText, /"\$BEIJING_HOUR" -ge 9/);
   assert.match(workflowText, /"\$BEIJING_HOUR" -le 16/);
   assert.equal(workflow.concurrency['cancel-in-progress'], true);
-  assert.match(workflowText, /SITE_CLOSED: 'true'/);
+  assert.match(workflowText, /SITE_CLOSED: 'false'/);
   assert.match(workflowText, /if: \$\{\{ env\.SITE_CLOSED != 'true' \}\}/);
   assert.match(workflowText, /if \[ "\$SITE_CLOSED" != "true" \]; then/);
 });

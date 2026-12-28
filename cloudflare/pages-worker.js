@@ -344,6 +344,7 @@ function validateCommentBody(value) {
   const body = String(value || '').normalize('NFKC').replace(/[\u0000-\u001f\u007f]/g, '').trim();
   const length = [...body].length;
   if (length < 2 || length > 120) return { ok: false, reason: 'comment_length' };
+  if (abusive(body)) return {ok:false, reason:'attack'};
   if (/(?:https?:\/\/|www\.|[a-z0-9-]+\.(?:com|cn|net|org|io|top|xyz)\b)/i.test(body)) {
     return { ok: false, reason: 'comment_link' };
   }
@@ -371,6 +372,25 @@ async function readCommentCounts(env, ids) {
     if (ITEM_ID_RE.test(row.item_id)) counts[row.item_id] = Math.max(0, Number(row.n || 0));
   }
   return counts;
+}
+
+function abusive(text) {
+  return /傻[逼比屄b]|脑残|智障|废物|狗东西|滚出去|去死|你[妈馬马爹]|死全家|畜生|蠢货|煞笔|沙雕|弱智|人渣|王八蛋|操你|草你|nt粉|^sb$|idiot|fuckyou/i.test(compactNickname(text));
+}
+
+async function winterThread(env, voter) {
+  await ensureSchema(env);
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS winter_votes (post TEXT, voter TEXT, kind TEXT, PRIMARY KEY(post,voter))").run();
+  const posts = await env.DB.prepare(`SELECT c.id,c.nickname,c.body,c.created_at,
+    SUM(CASE WHEN v.kind='up' THEN 1 ELSE 0 END) AS up,
+    SUM(CASE WHEN v.kind='down' THEN 1 ELSE 0 END) AS down,
+    SUM(CASE WHEN v.kind='mock' THEN 1 ELSE 0 END) AS mock,
+    MAX(CASE WHEN v.voter=? THEN v.kind ELSE '' END) AS mine
+    FROM comments c LEFT JOIN winter_votes v ON c.id=v.post
+    WHERE c.item_id='winter27' AND c.hidden=0 AND c.parent_id IS NULL
+    GROUP BY c.id ORDER BY c.created_at DESC LIMIT 100`).bind(voter).all();
+  const row=await env.DB.prepare("SELECT COUNT(DISTINCT body) AS n FROM comments WHERE guest_id=? AND item_id='winter27' AND hidden=0 AND parent_id IS NULL").bind(voter).first();
+  return {ok:true,posts:posts.results,points:5*Number(row.n)};
 }
 
 async function readComments(env, itemId, voterId = '') {
@@ -404,6 +424,7 @@ async function readComments(env, itemId, voterId = '') {
 
 async function createComment(env, itemId, guestId, nicknameValue, bodyValue, parentIdValue = '') {
   const nicknameResult = validateNickname(nicknameValue);
+  if (abusive(String(nicknameValue || ''))) return {ok:false, reason:'attack'};
   if (!nicknameResult.ok) return nicknameResult;
   const bodyResult = validateCommentBody(bodyValue);
   if (!bodyResult.ok) return bodyResult;
@@ -898,6 +919,19 @@ export default {
           const body = await request.json().catch(() => ({}));
           const guestId = String(body.voter || '');
           if (!VOTER_ID_RE.test(guestId)) return json({ ok: false, reason: 'bad_request' }, headers, 400);
+          if (body.action === 'winter' || body.action === 'winter_vote') {
+            if (body.action === 'winter_vote') {
+              const {comment_id:id,kind}=body;
+              if (!['up','down','mock','none'].includes(kind) || typeof id!=='string') return json({ok:false},headers,400);
+              await ensureSchema(env);
+              const post=await env.DB.prepare("SELECT id FROM comments WHERE id=? AND item_id='winter27' AND hidden=0").bind(id).first();
+              if (!post) return json({ok:false},headers,404);
+              await env.DB.prepare("CREATE TABLE IF NOT EXISTS winter_votes (post TEXT, voter TEXT, kind TEXT, PRIMARY KEY(post,voter))").run();
+              if(kind==='none') await env.DB.prepare('DELETE FROM winter_votes WHERE post=? AND voter=?').bind(id,guestId).run();
+              else await env.DB.prepare('INSERT OR REPLACE INTO winter_votes(post,voter,kind) VALUES(?,?,?)').bind(id,guestId,kind).run();
+            }
+            return json(await winterThread(env,guestId),headers);
+          }
           if (body.action === 'report') {
             const result = await reportComment(env, String(body.comment_id || ''), guestId);
             return json(result, headers, result.ok ? 200 : (result.reason === 'not_found' ? 404 : 400));

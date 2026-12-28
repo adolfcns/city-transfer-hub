@@ -1,0 +1,168 @@
+const homeURL='https://adolfcns.github.io/city-transfer-hub/';
+function exportPNG(canvas,name,host){
+  const url=canvas.toDataURL('image/png');
+  const a=document.createElement('a');
+  a.href=url;a.download=name+'.png';a.textContent='↓ 保存图片';
+  const share=document.createElement('button');
+  share.textContent='分享图片 ↗';
+  let file;
+  canvas.toBlob(blob=>{if(blob)file=new File([blob],a.download,{type:'image/png'})});
+  share.onclick=async()=>{
+    try{
+      if(file && navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:name});
+      else {a.click();hint.textContent='已请求下载，也可以长按图片保存后分享。'}
+    }catch(e){if(e.name!=='AbortError')a.click()}
+  };
+  const hint=document.createElement('p');
+  hint.textContent='支持长按保存，或下载后发到球迷群。';
+  const img=new Image();img.src=url;img.alt=name;img.className='poster';
+  host.replaceChildren(share,a,hint,img);
+}
+async function frontPage(){
+  show('曼城头版','<div class="output">正在排版…</div>');
+  const host=$('.output');
+  const c=document.createElement('canvas');c.width=1080;c.height=1500;
+  const x=c.getContext('2d');
+  const ink='#0a2641',sky='#9ce0ff';
+  const block=(color,y,h)=>{x.fillStyle=color;x.fillRect(0,y,1080,h)};
+  const print=(str,left,y,size,color=ink,weight=700)=>{
+    x.font=weight+' '+size+'px "Microsoft YaHei",sans-serif';x.fillStyle=color;x.fillText(str,left,y);
+  };
+  try{
+    const [crest,qr,bg]=await Promise.all(['man-city-crest.svg','site-qr.png','etihad-night-hero.webp'].map(async src=>{
+      const image=new Image();image.src='assets/'+src;await image.decode();return image;
+    }));
+    block('#f5f8fa',0,1500);
+    x.drawImage(bg,0,0,1080,340);block('#001f3baa',0,340);
+    x.drawImage(crest,60,47,98,98);
+    print('C.T.I.D   /   CITY PRESS',186,111,34,sky);
+    print('曼城头版',56,266,104,'white',900);
+    const fresh=entries.filter(i=>i.body.length>12 && i.source).slice(0,3);
+    const stamp=fresh.length?fresh[0].time.split(' ')[0]:'2026.12';
+    print((fresh.length?'社媒摘选  /  ':'冬窗特刊  /  ')+stamp,632,263,30,'white');
+    let y=400;
+    const clips=fresh.map(i=>{
+      const chars=Array.from(i.body.replace(/\s+/g,' ').trim());
+      const cut=Math.min(20,chars.length);
+      return {...i,source:String(i.source).slice(0,20),title:chars.slice(0,cut).join(''),body:chars.slice(cut,96).join('')+(chars.length>96?'…':'')};
+    });
+    for(const i of [...clips,reports[1],reports[0],reports[3]].slice(0,3)){
+      print(i.source+'   /   '+i.time,60,y,28,'#086b94');
+      const wrap=(str,size,weight,top,step)=>{
+        let line='';x.font=weight+' '+size+'px "Microsoft YaHei",sans-serif';
+        for(const char of str){
+          if(x.measureText(line+char).width>952){print(line,60,top,size,ink,weight);line='';top+=step}
+          line+=char;
+        }
+        print(line,60,top,size,ink,weight);return top;
+      };
+      y=wrap(i.title,42,800,y+62,53);
+      y=wrap(i.body,30,500,y+50,42);
+      x.fillStyle='#c5d9e7';x.fillRect(60,y+32,960,2);y+=83;
+    }
+    block(ink,1250,250);
+    print('因为曼城而相聚，因为足球而留下。',54,1330,36,'white');
+    print(homeURL.slice(8),54,1400,32,sky);
+    print('扫码看原文 · 参与战术讨论',54,1452,25,'#d1e6f3');
+    x.imageSmoothingEnabled=false;x.fillStyle='white';x.fillRect(819,1270,210,210);x.drawImage(qr,824,1275,200,200);
+    exportPNG(c,'曼城头版-'+stamp.replaceAll('/','-'),host);
+  }catch{host.textContent='图片加载失败，请刷新后再试。'}
+}
+function mountBoard(box){
+  box.innerHTML=`<div class="boardTools"><select aria-label="阵型"><option>4-3-3</option><option>4-2-3-1</option><option>3-4-3</option><option>4-4-2</option></select>
+    <button data-mode="move" aria-pressed="true">移动</button><button data-mode="arrow" aria-pressed="false">画跑位</button>
+    <button data-edit="undo">撤销</button><button data-edit="reset">重置</button></div>
+    <p class="tip">拖动球员或足球，点一下球员可改名。选「画跑位」后划出箭头。</p>
+    <canvas width="900" height="1060" aria-label="可拖动的足球战术板"></canvas>
+    <div class="boardTools"><input maxlength="6" aria-label="球员名字" placeholder="先选球员"><button data-edit="name">改名</button><button data-edit="opponent">显示对手</button><button data-edit="export">出图 ↗</button></div>
+    <p class="tip">阵型自动保存在本机。换阵或重置后可以撤销。</p>`;
+  const c=box.querySelector('canvas'),x=c.getContext('2d'),select=box.querySelector('select'),input=box.querySelector('input');
+  const storage='city-board-v1',history=[];
+  function team(formation,other=false){
+    const rows=[1,...formation.split('-').map(Number)];
+    let n=0;
+    return rows.flatMap((count,r)=>Array.from({length:count},(_,j)=>({
+      x:70+760*(j+.5)/count,y:other?76+670*r/(rows.length-1):980-680*r/(rows.length-1),
+      label:String(++n),other
+    })));
+  }
+  const initial=formation=>({formation,players:[...team(formation),{x:552,y:450,ball:true}],lines:[]});
+  let state=JSON.parse(localStorage.getItem(storage)||'null')||initial(select.value),mode='move',drag,selected=-1;
+  function remember(){history.push(JSON.stringify(state));if(history.length>40)history.shift()}
+  function save(){localStorage.setItem(storage,JSON.stringify(state));draw()}
+  function circle(a,b,r,fill){
+    x.beginPath();x.arc(a,b,r,0,Math.PI*2);if(fill){x.fillStyle=fill;x.fill()}x.stroke();
+  }
+  function arrow(a,b){
+    x.save();x.translate(a.x,a.y);x.rotate(Math.atan2(b.y-a.y,b.x-a.x));
+    const d=Math.hypot(b.x-a.x,b.y-a.y);
+    x.fillStyle=x.strokeStyle='#ffe080';x.lineWidth=9;
+    x.beginPath();x.moveTo(0,0);x.lineTo(Math.max(0,d-18),0);x.stroke();
+    x.beginPath();x.moveTo(d,0);x.lineTo(d-32,-18);x.lineTo(d-32,18);x.fill();x.restore();
+  }
+  function draw(){
+    select.value=state.formation;
+    box.querySelector('[data-edit=opponent]').textContent=state.players.length>12?'隐藏对手':'显示对手';
+    x.lineWidth=4;x.strokeStyle='#b6eddb99';
+    for(let i=0;i<10;i++){x.fillStyle=i%2?'#146757':'#115e52';x.fillRect(0,106*i,900,106)}
+    x.strokeRect(34,35,832,990);x.strokeRect(34,35,832,495);circle(450,530,110);
+    for(const y of [35,1025]){
+      const s=y===35?1:-1;
+      x.strokeRect(204,y,492,159*s);x.strokeRect(344,y,212,62*s);circle(450,y+110*s,4,'white');
+    }
+    for(const l of state.lines)arrow(...l);
+    if(drag?.to)arrow(drag.from,drag.to);
+    x.textAlign='center';x.textBaseline='middle';
+    state.players.forEach((p,i)=>{
+      x.strokeStyle=i===selected?'#ffdd76':'#fff';x.lineWidth=i===selected?9:4;
+      if(p.ball){x.font='46px sans-serif';x.fillText('⚽',p.x,p.y);return}
+      circle(p.x,p.y,40,p.other?'#a43b51':'#8ddcff');
+      x.font='bold 34px sans-serif';x.fillStyle=p.other?'white':'#072544';x.fillText(p.label,p.x,p.y,76);
+    });
+  }
+  function point(e){
+    const r=c.getBoundingClientRect();
+    return {x:Math.max(44,Math.min(856,(e.clientX-r.left)*900/r.width)),y:Math.max(44,Math.min(1016,(e.clientY-r.top)*1060/r.height))};
+  }
+  c.onpointerdown=e=>{
+    if(drag)return;
+    const from=point(e);
+    if(mode==='move'){
+      const distances=state.players.map(p=>Math.hypot(from.x-p.x,from.y-p.y));
+      selected=Math.min(...distances)<65?distances.indexOf(Math.min(...distances)):-1;
+      input.value=state.players[selected]?.label||'';draw();if(selected<0)return;
+    }
+    c.setPointerCapture(e.pointerId);drag={id:e.pointerId,from};
+  };
+  c.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return;
+    const p=point(e);
+    if(mode==='arrow')drag.to=p;
+    else{if(!drag.moved){remember();drag.moved=true}Object.assign(state.players[selected],p)}
+    draw();
+  };
+  c.onpointerup=c.onpointercancel=c.onlostpointercapture=e=>{
+    if(drag?.id!==e.pointerId)return;
+    if(drag.to&&e.type==='pointerup'&&Math.hypot(drag.to.x-drag.from.x,drag.to.y-drag.from.y)>35){
+      remember();state.lines.push([drag.from,drag.to]);
+    }
+    drag=null;save();
+  };
+  select.onchange=()=>{remember();state=initial(select.value);selected=-1;input.value='';save()};
+  box.onclick=e=>{
+    const {edit,mode:m}=e.target.dataset;
+    if(drag)return;
+    if(m){mode=m;box.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b===e.target)));return}
+    if(!edit)return;
+    if(edit==='export'){selected=-1;draw();show('我的战术板','<div class="output"></div>');exportPNG(c,'曼城战术板',$('.output'));return}
+    if(edit==='undo'){if(history.length)state=JSON.parse(history.pop())}
+    else if(edit==='reset'){remember();state=initial(select.value)}
+    else if(edit==='opponent'){remember();if(state.players.length>12)state.players.length=12;else state.players.push(...team('4-4-2',true))}
+    else if(edit==='name'){
+      if(!state.players[selected]?.label||!input.value.trim())return notice('请点选球员后输入名字');
+      remember();state.players[selected].label=input.value.trim();
+    }
+    selected=-1;input.value='';save();
+  };
+  draw();
+}

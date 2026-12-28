@@ -137,7 +137,7 @@ test('保留赛程驱动与每日安全额度，暂停期关闭自动触发', ()
   assert.match(workflow, /export PREV_LOAN_WATCH_URL/);
   assert.match(workflow, /node scripts\/fetch-loan-watch\.js/);
   assert.doesNotMatch(workflow, /node scripts\/fetch\.js/);
-  assert.doesNotMatch(workflow, /^\s{2}schedule:/m);
+  assert.match(workflow, /Update loan schedule and post-match data\s+if: .*WINTER_ONLY != 'true'/);
   assert.match(app, /只统计本赛季租借生效后的比赛。/);
   assert.match(app, /赛程表 · 近24小时赛果/);
   assert.match(app, /upcomingSchedule\.open = true/);
