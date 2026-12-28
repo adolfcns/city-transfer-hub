@@ -106,7 +106,7 @@ jobs:
       # 可信 X 信源池通过本地 RSSHub 读取，不接入 YouTube、Instagram 或图片流。
       - name: Start RSSHub for the social feed
         continue-on-error: true
-        if: ${{ env.SITE_CLOSED != 'true' && env.TWITTER_AUTH_TOKEN != '' }}
+        if: ${{ github.event_name != 'push' && env.SITE_CLOSED != 'true' && env.TWITTER_AUTH_TOKEN != '' }}
         run: |
           IMG=ghcr.io/diygod/rsshub:latest
           docker pull -q "$IMG" || IMG=docker.io/diygod/rsshub:latest
@@ -155,7 +155,8 @@ jobs:
 
       - name: Update the trusted social feed
         continue-on-error: true
-        if: ${{ env.SITE_CLOSED != 'true' }}
+        timeout-minutes: 9
+        if: ${{ github.event_name != 'push' && env.SITE_CLOSED != 'true' }}
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
@@ -175,7 +176,9 @@ jobs:
             mkdir -p site/data
             cp static/winter.html site/index.html
             if [ ! -s data/social-feed.json ]; then
-              curl -fsSL --max-time 15 "https://adolfcns.github.io/city-transfer-hub/data/social-feed.json" -o data/social-feed.json || echo '{"items":[]}' > data/social-feed.json
+              curl -fsSL --max-time 15 "https://adolfcns.github.io/city-transfer-hub/data/social-feed.json" -o data/social-feed.json || curl -fsSL --max-time 15 "https://city-transfer-hub.pages.dev/data/social-feed.json" -o data/social-feed.json || echo '{"items":[]}' > data/social-feed.json
+              if ! jq -e '.items | type == "array"' data/social-feed.json > /dev/null; then echo '{"items":[]}' > data/social-feed.json; fi
+              curl -fsSL --max-time 15 "https://adolfcns.github.io/city-transfer-hub/data/social-status.json" -o data/social-status.json || true
             fi
             cp data/social-feed.json site/data/
             if [ -f data/social-status.json ]; then cp data/social-status.json site/data/; fi
