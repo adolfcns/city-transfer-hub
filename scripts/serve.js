@@ -22,7 +22,7 @@ http.createServer(async (req, res) => {
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/') path = '/index.html';
-    const file = path.startsWith('/data/')
+    const file = path === '/qrcode.js' ? join(ROOT,'node_modules/qrcode-generator/dist/qrcode.js') : path.startsWith('/data/')
       ? join(ROOT, path)
       : join(ROOT, 'static', path);
     if (!resolve(file).startsWith(ROOT)) throw new Error('forbidden');

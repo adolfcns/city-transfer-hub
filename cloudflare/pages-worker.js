@@ -579,6 +579,34 @@ async function surveyIpHash(env, request, pollId) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+async function winterRewards(env, request, body) {
+  if (!/^[a-f0-9-]{36}$/.test(body.voter||'')) return {ok:false,reason:'bad_voter'};
+  await ensureSchema(env);
+  const db=env.DB, now=Date.now(), open=now<Date.parse('2027-02-01T23:00:00Z');
+  await db.batch([
+    db.prepare('CREATE TABLE IF NOT EXISTS winter_members (voter TEXT PRIMARY KEY, code TEXT UNIQUE, joined INTEGER, network TEXT, ref TEXT, credited INTEGER)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS winter_ref ON winter_members(ref,credited)'),
+    db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS winter_dedupe ON winter_members(ref,network) WHERE ref IS NOT NULL')
+  ]);
+  const voter=body.voter, candidate=String(body.ref||'');
+  const network=await surveyIpHash(env,request,'winter27');
+  const code=crypto.randomUUID().replaceAll('-','').slice(0,16);
+  let member=await db.prepare('SELECT code,joined,ref,credited FROM winter_members WHERE voter=?').bind(voter).first();
+  if(!member&&open){
+    const ref=/^[a-f0-9]{16}$/.test(candidate)?await db.prepare('SELECT code FROM winter_members WHERE code=? AND voter<>? AND network<>?').bind(candidate,voter,network).first():null;
+    const insert='INSERT OR IGNORE INTO winter_members(voter,code,joined,network,ref) VALUES(?,?,?,?,?)';
+    await db.batch([db.prepare(insert).bind(voter,code,now,network,ref?.code||null),db.prepare(insert).bind(voter,code,now,network,null)]);
+    member=await db.prepare('SELECT code,joined,ref,credited FROM winter_members WHERE voter=?').bind(voter).first();
+  }
+  if(open&&member?.ref&&!member.credited&&body.read===true){
+    const midnight=Math.floor((now+28800000)/86400000)*86400000-28800000;
+    await db.prepare('UPDATE winter_members SET credited=? WHERE voter=? AND joined<? AND credited IS NULL AND NOT EXISTS (SELECT 1 FROM winter_members WHERE code=? AND network=?)').bind(now,voter,midnight,member.ref,network).run();
+  }
+  const top=await db.prepare('SELECT ref AS code,COUNT(*) AS n FROM winter_members WHERE ref IS NOT NULL AND credited IS NOT NULL GROUP BY ref ORDER BY n DESC,MAX(credited),ref LIMIT 10').all();
+  const stats=await db.prepare('SELECT COUNT(*) AS visits,COUNT(credited) AS valid FROM winter_members WHERE ref=?').bind(member?.code||'').first();
+  return {ok:true,open,code:member?.code||'',...stats,top:top.results};
+}
+
 async function readSurveyBallot(env, pollId, voterId) {
   await ensureSchema(env);
   if (!VOTER_ID_RE.test(voterId)) return null;
@@ -802,6 +830,7 @@ export default {
         if (request.method !== 'POST') return json({ ok: false, reason: 'method' }, headers, 405);
         const body = await request.json().catch(() => ({}));
         const eventId = String(body.event_id || '');
+        if(body.action==='winter_rewards')return json(await winterRewards(env,request,body),headers);
         const eventType = String(body.event_type || '');
         const targetId = String(body.target_id || '');
         const voterId = String(body.voter || '');

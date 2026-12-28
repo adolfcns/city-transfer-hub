@@ -19,6 +19,7 @@ function exportPNG(canvas,name,host){
   host.replaceChildren(share,a,hint,img);
 }
 async function frontPage(){
+  if(!rewardInfo)try{await refreshRewards()}catch{return notice('邀请服务暂不可用，请刷新重试')}
   show('曼城头版','<div class="output">正在排版…</div>');
   const host=$('.output');
   const c=document.createElement('canvas');c.width=1080;c.height=1500;
@@ -29,7 +30,7 @@ async function frontPage(){
     x.font=weight+' '+size+'px "Microsoft YaHei",sans-serif';x.fillStyle=color;x.fillText(str,left,y);
   };
   try{
-    const [crest,qr,bg]=await Promise.all(['man-city-crest.svg','site-qr.png','etihad-night-hero.webp'].map(async src=>{
+    const [crest,bg]=await Promise.all(['man-city-crest.svg','etihad-night-hero.webp'].map(async src=>{
       const image=new Image();image.src='assets/'+src;await image.decode();return image;
     }));
     block('#f5f8fa',0,1500);
@@ -67,7 +68,7 @@ async function frontPage(){
     print('因为曼城而相聚，因为足球而留下。',54,1330,36,'white');
     print(homeURL.slice(8),54,1400,32,sky);
     print('扫码看原文 · 参与战术讨论',54,1452,25,'#d1e6f3');
-    x.imageSmoothingEnabled=false;x.fillStyle='white';x.fillRect(819,1270,210,210);x.drawImage(qr,824,1275,200,200);
+    drawInvite(x);
     exportPNG(c,'曼城头版-'+stamp.replaceAll('/','-'),host);
   }catch{host.textContent='图片加载失败，请刷新后再试。'}
 }

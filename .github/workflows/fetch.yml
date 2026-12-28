@@ -172,6 +172,7 @@ jobs:
         run: |
           mkdir -p site
           cp -r static/. site/
+          cp node_modules/qrcode-generator/dist/qrcode.js site/qrcode.js
           if [ "$SITE_CLOSED" != "true" ]; then
             mkdir -p site/data
             cp static/winter.html site/index.html

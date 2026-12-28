@@ -88,8 +88,11 @@ function render(){
     mountBoard($('#pitch'));renderRoom($('#room'));mountForum($('#forum'));return;
   }
   if(p==='rank'){
-    content.innerHTML='<section class="panel prize"><span class="kicker">C.T.I.D　/　活动未开始</span><h2>冬窗功勋榜 · 总奖金 ¥'+rewards.reduce((a,b)=>a+b,0)+'</h2><div class="amounts">'+amounts+'</div></section><section class="panel"><h2>分享奖励规则草案</h2><p class="note">新球迷通过你的专属链接首次访问，并在另一天回来阅读，算一次有效邀请。同一位新球迷只计一次。自己点、反复刷新、机器访问都不算。</p><h3>怎么排名？</h3><p class="note">按有效邀请人数排序，人数相同，先达到该人数的排在前面。冬窗结束后人工核验前三名，再发放奖金。</p><h3>当前排名</h3><p class="note">预览期间不记录邀请，不产生奖金。正式活动时间及领奖方式待公布。</p></section>';
+    content.innerHTML='<section class="panel prize"><span class="kicker">C.T.I.D　/　冬窗分享奖</span><h2>冬窗功勋榜 · 总奖金 ¥'+rewards.reduce((a,b)=>a+b,0)+'</h2><div class="amounts">'+amounts+'</div></section><section class="panel"><h2>分享奖励规则</h2><p class="note">新球迷通过你的专属链接首次访问，并在另一天回来阅读，算一次有效邀请。同一位新球迷只计一次。自己点、反复刷新、机器访问都不算。</p><h3>怎么排名？</h3><p class="note">按有效邀请人数排序，人数相同，先达到该人数的排在前面。冬窗结束后人工核验前三名，再发放奖金。</p><h3>截止和核验</h3><p class="note">北京时间 2027 年 2 月 2 日 07:00 截止。新访客首次进入本站后，在之后的北京时间自然日用同一浏览器重新打开并停留 15 秒计入。相同邀请人来自同一网络地址只计一人，与邀请人同地址不计。使用匿名浏览器编号和加盐网络地址摘要去重。异常邀请须复核，领奖请保留原浏览器，站内另行公布核验安排。</p></section>';
     content.insertAdjacentHTML('afterbegin','<section class="panel levels"><small>我的球迷等级</small><h2>Lv.1　蓝月新援</h2><p>0 积分 · 距离伊蒂哈德常客还差 50 分</p><progress max="50" value="0"></progress><details><summary>查看全部 7 个等级</summary>'+levels.map((name,n)=>'<div class="row"><b>Lv.'+(n+1)+'　'+name+'</b><span>'+thresholds[n]+' 分</span></div>').join('')+'</details><p class="note">战术室每条不同的公开主帖加 5 分，隐藏后扣回。积分与现金榜分开。</p></section>');
+    content.insertAdjacentHTML('afterbegin','<section class="panel" id="invites">正在获取邀请链接…</section>');
+    renderRewards();
+    if(!rewardInfo)refreshRewards().catch(()=>{if($('#invites'))$('#invites').textContent='邀请服务连接失败，请刷新重试。'});
     updateLevel();
     return;
   }
@@ -98,7 +101,7 @@ function render(){
     return;
   }
   content.innerHTML='<section class="panel"><div class="head"><h2>'+(p==='mine'?'我的收藏':'最新情报')+'</h2><input type="search" placeholder="搜球员、消息" aria-label="搜索消息"></div><div class="tags"></div><div id="list"></div></section>';
-  if(p==='news')content.insertAdjacentHTML('afterbegin','<a class="topic" href="#tactics"><b>战术室</b><span>格瓦迪奥尔前插，谁来补位？</span>→</a>');
+  if(p==='news')content.insertAdjacentHTML('afterbegin','<a class="topic" href="#rank"><b>分享有奖</b><span>前三名 100 / 80 / 50 元</span>→</a><a class="topic" href="#tactics"><b>战术室</b><span>格瓦迪奥尔前插，谁来补位？</span>→</a>');
   if(p==='news')$('.tags').insertAdjacentHTML('afterend','<div class="sync"></div>');
   if($('.sync'))$('.sync').textContent=syncLabel;
   $('input').value=query;
@@ -140,7 +143,7 @@ document.addEventListener('click',async e=>{
     if(set===follows)detail(i);
   }
   if(action==='share'){
-    const text=i.url?i.title+'｜'+i.source+' '+i.url:'【曼城冬窗情报站 · 模拟消息，非真实报道】'+i.title+'。'+i.body;
+    const text=i.url?i.title+'｜'+i.source+' '+i.url+'\n曼城冬窗情报站 '+inviteURL():'【曼城冬窗情报站 · 模拟消息，非真实报道】'+i.title+'。'+i.body;
     try{
       if(navigator.share)await navigator.share({text});
       else{await navigator.clipboard.writeText(text);$('dialog').close();notice(i.url?'已复制标题与原文链接':'已复制，含模拟消息标识')}
@@ -176,3 +179,4 @@ async function loadFeed(){
   else if($('.sync'))$('.sync').textContent=syncLabel;
 }
 loadFeed();
+startRewards();
