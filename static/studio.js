@@ -41,18 +41,29 @@ async function redPoster(){
     shade.addColorStop(0,'#001e3866');shade.addColorStop(.45,'#001e3844');shade.addColorStop(1,navy);
     ctx.fillStyle=shade;ctx.fillRect(0,0,1080,610);
     ctx.drawImage(crest,66,55,100,100);text('众志成城   /   C.T.I.D',190,121,40);
-    text('曼城冬窗消息',60,380,112);text('一页看完',60,513,116,blue);
-    text('不用挨个刷账号，在这里就能看曼城跟队报道的中文翻译。',66,615,36);
-    [['转会追踪','曼城想买谁？报了多少？谈到哪了？'],['消息来源','谁报的？原话怎么说？点开就能看。'],['战术室','排出你的首发，和城迷聊聊怎么踢。']].forEach(([title,body],i)=>{
-      const y=740+i*116;
-      ctx.fillStyle='#31536d';ctx.fillRect(66,y-74,948,2);
-      text(title,66,y,40,blue);text(body,345,y,36,'white',500,668);
-    });
+    const date=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+    if(date==='2026-12-29'){
+      text('12.29   /   法国《队报》消息',66,248,38,'#ffdf86');
+      text('谢尔基要离队？',60,383,116);
+      text('最快就在一月！',60,524,108,blue);
+      text('最近 5 次英超出场，谢尔基有 4 次是替补。',66,637,45);
+      text('打纽卡之前，他还不愿意冬窗离开曼城。',66,733,43,'white',550);
+      text('那场比赛，他只踢了 10 分钟。',66,800,43,'white',550);
+      text('据《队报》报道，赛后他开始考虑冬窗离队。',66,876,42,'white',550);
+      ctx.fillStyle='#31536d';ctx.fillRect(66,921,948,2);
+      text('如果你是马雷斯卡，下场会让他首发吗？',66,992,46,blue);
+    }else{
+      text('曼城冬窗消息',60,380,112);text('一页看完',60,513,116,blue);
+      text('曼城跟队报道 · 中文翻译和原文一起看',66,615,42);
+      text('转会追踪　曼城想买谁？报了多少？谈到哪了？',66,746,42);
+      text('消息来源　谁报的？原话怎么说？',66,859,42);
+      text('战术室　　排出你的首发，和城迷聊聊怎么踢。',66,972,42);
+    }
     ctx.fillStyle='#e7f7ff';ctx.beginPath();ctx.roundRect(54,1045,972,263,32);ctx.fill();
-    text('浏览器地址栏输入：「点」换成英文句点 .',89,1111,31,navy);
-    text(backupHost.replaceAll('.','点'),89,1182,44,navy,800,640);
+    text('看曼城消息  /  输入时把两个「/」换成「.」',89,1111,30,navy);
+    text(backupHost.replaceAll('.','/'),89,1182,44,navy,800,640);
     text('邀请码',796,1111,32,navy);text(pin,768,1190,68,'#006592');
-    text('点「有邀请码？」填右边的数字，再去主站确认。',89,1262,32,navy,550);
+    text('选「有邀请码？」填右边的数字，再去主站确认。',89,1262,32,navy,550);
     text('因为曼城而相聚，因为足球而留下。',66,1390,38,blue);
     exportPNG(canvas,'众志成城-曼城冬窗情报站-'+pin,host);
   }catch{host.textContent='暂时无法生成分享图，请检查网络后重试。'}
