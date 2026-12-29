@@ -60,7 +60,7 @@ async function redPoster(){
       text('战术室　　排出你的首发，和城迷聊聊怎么踢。',66,972,42);
     }
     ctx.fillStyle='#e7f7ff';ctx.beginPath();ctx.roundRect(54,1045,972,263,32);ctx.fill();
-    text('免费直达，不用注册',89,1120,52,'#006592',850);
+    text('曼城消息，免费直达',89,1120,52,'#006592',850);
     text(backupHost.replaceAll('.','/'),89,1204,60,navy,800,890);
     text('输入时把两个「/」换成「.」',89,1270,32,navy,600);
     text('邀请码 '+pin+'（选填）',674,1270,27,'#456379',500,310);
