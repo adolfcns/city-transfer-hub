@@ -1,9 +1,15 @@
 name: fetch-and-deploy
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      source:
+        type: choice
+        options: [manual, cloudflare, windows, watchdog]
+        default: manual
   schedule:
-    - cron: '13,43 0,9-23 * * *'
+    - cron: '23,53 0,9-23 * * *'
+    - cron: '23 1-8 * * *'
   push:
     branches: [main]
 
@@ -26,28 +32,21 @@ jobs:
       - name: Decide whether a scheduled refresh is needed
         id: decide
         env:
-          LOAN_DATA_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/loan-watch.json
+          SOURCE: ${{ inputs.source || github.event_name }}
           SOCIAL_STATUS_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/social-status.json
-          FIRST_TEAM_ANALYSIS_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/first-team-analysis.json
-          INTERNATIONAL_DUTY_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/international-duty.json
         run: |
-          if [ "$GITHUB_EVENT_NAME" != "schedule" ]; then
+          echo "Trigger: $SOURCE"
+          if [ "$SOURCE" = "push" ] || [ "$SOURCE" = "manual" ]; then
             echo "should_run=true" >> "$GITHUB_OUTPUT"
-            echo "Push/manual/Cloudflare dispatch: run normally"
-            exit 0
-          fi
-
-          # 只在北京时间 17:00–次日 08:59 自动抓取；白天的计划检查立即退出。
-          BEIJING_HOUR="$(TZ=Asia/Shanghai date +%H)"
-          if [ "$BEIJING_HOUR" -ge 9 ] && [ "$BEIJING_HOUR" -le 16 ]; then
-            echo "should_run=false" >> "$GITHUB_OUTPUT"
-            echo "Beijing time ${BEIJING_HOUR}:xx is outside the 17:00–08:59 refresh window"
+            echo "Push/manual: run normally"
             exit 0
           fi
 
           DECISION="$(node --input-type=module <<'NODE'
+          const hour = new Date().getUTCHours();
+          const minutes = hour >= 1 && hour <= 8 ? 50 : 20;
           const checks = [
-            { name: 'Social', url: process.env.SOCIAL_STATUS_URL, maxAge: 20 * 60 * 1000, fields: ['last_success'] },
+            { name: 'Social', url: process.env.SOCIAL_STATUS_URL, maxAge: minutes * 60000, fields: ['last_success'] },
           ];
           let shouldRun = false;
           for (const check of checks) {
@@ -151,7 +150,6 @@ jobs:
           node scripts/fetch-international-duty.js
 
       - name: Update the trusted social feed
-        continue-on-error: true
         timeout-minutes: 9
         if: ${{ github.event_name != 'push' && env.SITE_CLOSED != 'true' }}
         env:
@@ -163,6 +161,7 @@ jobs:
           export PREV_SOCIAL_STATUS_URL="${BASE}/data/social-status.json"
           export PREV_LEGACY_DATA_URL="${BASE}/data/items.json"
           node scripts/fetch-social-feed.js
+          jq -e 'any(.sources[]; .ok == true)' data/social-status.json >/dev/null || { echo "::error::No live social source succeeded"; exit 1; }
 
       - name: Assemble site
         id: assemble

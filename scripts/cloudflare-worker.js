@@ -737,7 +737,7 @@ async function readFinaleStats(env) {
 }
 
 // 用服务端令牌触发 GitHub 抓取任务
-async function triggerGitHub(env) {
+async function triggerGitHub(env,source='manual') {
   return fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
     method: 'POST',
     headers: {
@@ -746,7 +746,7 @@ async function triggerGitHub(env) {
       'content-type': 'application/json',
       'user-agent': 'city-transfer-hub-trigger', // GitHub API 必需
     },
-    body: JSON.stringify({ ref: 'main' }),
+    body: JSON.stringify({ ref: 'main', inputs:{source} }),
   });
 }
 
@@ -1106,13 +1106,13 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
       const now=Date.now(),hour=new Date(now).getUTCHours();
-      if(hour>0&&hour<9)return;
+      const interval=hour>0&&hour<9?50:20;
       try {
         const status=await fetch('https://city-transfer-hub.pages.dev/data/social-status.json?t='+now,{signal:AbortSignal.timeout(8000)});
         const age=now-Date.parse((await status.json()).last_success);
-        if(status.ok&&age>=0&&age<20*60000)return;
+        if(status.ok&&age>=0&&age<interval*60000)return;
       } catch { /* Missing mirror data must not suppress a refresh. */ }
-      const response = await triggerGitHub(env);
+      const response = await triggerGitHub(env,'cloudflare');
       if (!response.ok) {
         throw new Error(`GitHub workflow dispatch failed: HTTP ${response.status}`);
       }
