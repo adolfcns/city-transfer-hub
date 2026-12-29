@@ -60,10 +60,10 @@ async function redPoster(){
       text('战术室　　排出你的首发，和城迷聊聊怎么踢。',66,972,42);
     }
     ctx.fillStyle='#e7f7ff';ctx.beginPath();ctx.roundRect(54,1045,972,263,32);ctx.fill();
-    text('看曼城消息  /  输入时把两个「/」换成「.」',89,1111,30,navy);
-    text(backupHost.replaceAll('.','/'),89,1182,44,navy,800,640);
-    text('邀请码',796,1111,32,navy);text(pin,768,1190,68,'#006592');
-    text('选「有邀请码？」填右边的数字，再去主站确认。',89,1262,32,navy,550);
+    text('免费直达，不用注册',89,1120,52,'#006592',850);
+    text(backupHost.replaceAll('.','/'),89,1204,60,navy,800,890);
+    text('输入时把两个「/」换成「.」',89,1270,32,navy,600);
+    text('邀请码 '+pin+'（选填）',674,1270,27,'#456379',500,310);
     text('因为曼城而相聚，因为足球而留下。',66,1390,38,blue);
     exportPNG(canvas,'众志成城-曼城冬窗情报站-'+pin,host);
   }catch{host.textContent='暂时无法生成分享图，请检查网络后重试。'}
