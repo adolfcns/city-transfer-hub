@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import YAML from 'yaml';
+import { retryState } from '../scripts/fetch-social-feed.js';
 
 const workflowText = fs.readFileSync('.github/workflows/fetch.yml', 'utf8');
 const workflow = YAML.parse(workflowText);
@@ -9,39 +10,47 @@ const watchdogText = fs.readFileSync('.github/workflows/social-watchdog.yml', 'u
 const watchdog = YAML.parse(watchdogText);
 const workerConfig = fs.readFileSync('cloudflare/wrangler.toml', 'utf8');
 
-test('冬窗仅在北京时间17至8点定时更新社媒', () => {
-  assert.match(workerConfig, /crons\s*=\s*\[\]/);
-  assert.equal(workflow.on.schedule[0].cron, '17 0,9-23 * * *');
+test('冬窗全天更新，夜间半小时，白天每小时', () => {
+  assert.ok(workerConfig.includes('["18,48 0,9-23 * * *", "18 1-8 * * *"]'));
+  assert.deepEqual(workflow.on.schedule.map(s=>s.cron), ['23,53 0,9-23 * * *','23 1-8 * * *']);
   assert.match(workflowText, /cp static\/winter.html site\/index.html/);
-  assert.deepEqual(workflow.on.workflow_dispatch, {});
-  assert.match(workflowText, /TZ=Asia\/Shanghai date \+%H/);
-  assert.match(workflowText, /"\$BEIJING_HOUR" -ge 9/);
-  assert.match(workflowText, /"\$BEIJING_HOUR" -le 16/);
-  assert.equal(workflow.concurrency['cancel-in-progress'], true);
+  assert.equal(workflow.on.workflow_dispatch.inputs.source.default,'manual');
+  assert.equal(workflow.concurrency['cancel-in-progress'], false);
   assert.match(workflowText, /SITE_CLOSED: 'false'/);
   assert.match(workflowText, /if: \$\{\{ env\.SITE_CLOSED != 'true' \}\}/);
   assert.match(workflowText, /if \[ "\$SITE_CLOSED" != "true" \]; then/);
 });
 
-test('独立看门狗暂停定时运行，但保留手动检查能力', () => {
-  assert.equal(watchdog.on.schedule, undefined);
+test('独立看门狗遵守故障退避，保留手动检查', () => {
+  assert.equal(watchdog.on.schedule[0].cron,'7,37 * * * *');
   assert.deepEqual(watchdog.on.workflow_dispatch, {});
   assert.equal(watchdog.permissions.actions, 'write');
   assert.match(watchdogText, /data\.last_success/);
-  assert.match(watchdogText, /50 \* 60 \* 1000/);
+  assert.match(watchdogText, /data\.retry_after/);
   assert.match(watchdogText, /actions\/workflows\/fetch\.yml\/dispatches/);
-  assert.match(watchdogText, /TZ=Asia\/Shanghai date \+%H/);
+  assert.match(watchdogText, /60 : 45/);
 });
 
-test('GitHub 小时任务同时检查外租、社媒与一线队复盘新鲜度，定时抓取不重复部署互动 Worker', () => {
+test('连续故障退避，备用报道不能重置 X 时间，恢复即清零',()=>{
+  const initial='2026-12-30T01:00:00Z',now='2026-12-30T03:00:00Z';
+  let state={sources:[{type:'twitter',last_success:initial},{type:'gnews',last_success:now}]};
+  for(const delay of [15,30,60,60]){
+    state=retryState(state,false,now);
+    assert.equal(state.x_last_success,initial);
+    assert.equal(Date.parse(state.retry_after)-Date.parse(now),delay*60000);
+  }
+  assert.deepEqual(retryState(state,true,now),{x_failures:0,retry_after:null,x_last_success:now});
+});
+
+test('GitHub 检查社媒新鲜度，定时抓取不重复部署互动 Worker', () => {
   assert.equal(
     workflow.jobs['fetch-deploy'].if,
     "${{ needs.freshness-check.outputs.should_run == 'true' }}",
   );
-  assert.match(workflowText, /maxAge: 90 \* 60 \* 1000/);
-  assert.match(workflowText, /maxAge: 50 \* 60 \* 1000/);
+  assert.match(workflowText, /data\.retry_after/);
+  assert.match(workflowText, /50 : 20/);
   assert.match(workflowText, /Update loan schedule and post-match data/);
-  assert.match(workflowText, /First-team analysis.+maxAge: 50 \* 60 \* 1000/);
+  assert.match(workflowText, /WINTER_ONLY: 'true'/);
   assert.match(workflowText, /Update first-team post-match analysis/);
   assert.match(workflowText, /node scripts\/fetch-first-team-analysis\.js/);
   assert.match(workflowText, /Update the trusted social feed/);
