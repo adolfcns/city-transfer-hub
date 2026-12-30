@@ -107,24 +107,25 @@ jobs:
       # 可信 X 信源池通过本地 RSSHub 读取，不接入 YouTube、Instagram 或图片流。
       - name: Start RSSHub for the social feed
         continue-on-error: true
-        if: ${{ github.event_name != 'push' && env.SITE_CLOSED != 'true' && env.TWITTER_AUTH_TOKEN != '' }}
+        if: ${{ github.event_name != 'push' && env.SITE_CLOSED != 'true' }}
         run: |
           IMG=ghcr.io/diygod/rsshub:latest
           docker pull -q "$IMG" || IMG=docker.io/diygod/rsshub:latest
-          docker run -d --name rsshub -p 1200:1200 \
+          docker run -d --name rsshub-public -p 127.0.0.1:1201:1200 -e NODE_ENV=production -e LOGGER_LEVEL=error "$IMG"
+          docker run -d --name rsshub -p 127.0.0.1:1200:1200 \
             -e NODE_ENV=production \
             -e LOGGER_LEVEL=error \
             -e CACHE_TYPE= \
-            -e TWITTER_AUTH_TOKEN="$TWITTER_AUTH_TOKEN" \
+            -e TWITTER_AUTH_TOKEN \
             "$IMG"
           ok=""
           for i in $(seq 1 45); do
-            if curl -sf http://127.0.0.1:1200/healthz > /dev/null 2>&1; then ok=1; break; fi
+            if curl -sf http://127.0.0.1:1200/healthz >/dev/null && curl -sf http://127.0.0.1:1201/healthz >/dev/null; then ok=1; break; fi
             sleep 2
           done
           if [ -n "$ok" ]; then
             echo "RSSHub ready"
-            echo "RSSHUB_URL=http://127.0.0.1:1200" >> "$GITHUB_ENV"
+            node scripts/check-social-routes.js
           else
             echo "::warning::RSSHub 启动失败，本轮社媒会保留上一版"
             echo "::warning::RSSHub unavailable; using the previous feed and news fallback"

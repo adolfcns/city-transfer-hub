@@ -189,7 +189,10 @@ export async function buildSocialFeed() {
     }
 
     try {
-      const fetched = await fetchSource(source, context) || [];
+      const route=source.type!=='twitter'?source:
+        process.env.X_ROUTE==='account'?{...source,route_params:source.route_params||'count=20'}:
+        process.env.X_ROUTE==='public'?{...source,route_params:'',keyword_fallback:''}:source;
+      const fetched = await fetchSource(route, context) || [];
       const entries = source===backup ? fetched.filter(e=>Date.parse(e.published_at)>=Date.now()-48*3600000).slice(0,10) : fetched;
       const admittedBefore = incoming.length;
       for (const entry of entries) {
@@ -283,6 +286,7 @@ export async function buildSocialFeed() {
   }));
   await writeFile(resolve(DATA_DIR, 'social-status.json'), JSON.stringify({
     updated_at: now,
+    x_route: process.env.X_ROUTE || 'default',
     ...health,
     last_success: latestSuccess(statuses, previousStatus),
     sources: statuses,
