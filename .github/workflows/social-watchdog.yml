@@ -33,7 +33,8 @@ jobs:
             const response = await fetch(`${process.env.SOCIAL_STATUS_URL}?watchdog=${Date.now()}`, { cache: 'no-store' });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
-            const age = Date.now() - new Date(data.last_success).getTime();
+            const age = Date.now() - Date.parse(data.x_last_success || data.last_success);
+            if(Date.parse(data.retry_after)>Date.now()) { console.log('false');process.exit(0); }
             const hour = new Date().getUTCHours();
             const stale = !Number.isFinite(age) || age < 0 || age >= (hour>=1 && hour<=8 ? 60 : 45) * 60000;
             console.error(`Social feed age: ${Number.isFinite(age) ? Math.round(age / 60000) : 'unknown'} minutes`);
@@ -65,5 +66,5 @@ jobs:
       - name: Alert on prolonged outage
         if: always() && steps.decide.outputs.alert == 'true'
         run: |
-          echo "::error::Social sync unavailable or stale for two hours; check fetch-and-deploy"
-          exit 1
+          echo "::warning::Social sync unavailable or stale for two hours; check fetch-and-deploy"
+          echo "X unavailable or stale for two hours. Recovery requested." >> "$GITHUB_STEP_SUMMARY"

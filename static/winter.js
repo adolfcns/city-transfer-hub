@@ -179,7 +179,8 @@ async function loadFeed(){
     }
     entries.splice(0,entries.length,...next);
     const synced=feed.last_success||feed.generated_at;
-    syncLabel=(synced?'最近同步：'+new Date(synced).toLocaleString('zh-CN')+' · ':'')+(entries.length?'最新发帖：'+entries[0].time:'暂无社媒更新 · 以下为编辑选读');
+    const stamp=feed.x_failures?feed.x_last_success:synced;
+    syncLabel=(feed.x_failures?'X 暂未恢复 · ':'')+(stamp?'X 最近同步：'+new Date(stamp).toLocaleString('zh-CN')+' · ':'')+(entries.length?'最新消息：'+entries[0].time:'暂无社媒更新 · 以下为编辑选读');
   }catch{syncLabel=entries.length?'同步暂时失败 · 保留上次消息':'社媒暂未连接 · 以下为编辑选读'}
   finally{loadingFeed=false}
   if(['news','track','mine','case'].includes(page())&&!$('#content input:focus'))render();

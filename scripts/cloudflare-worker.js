@@ -1109,8 +1109,9 @@ export default {
       const interval=hour>0&&hour<9?50:20;
       try {
         const status=await fetch('https://city-transfer-hub.pages.dev/data/social-status.json?t='+now,{signal:AbortSignal.timeout(8000)});
-        const age=now-Date.parse((await status.json()).last_success);
-        if(status.ok&&age>=0&&age<interval*60000)return;
+        const data=await status.json();
+        const age=now-Date.parse(data.last_success);
+        if(status.ok&&(data.x_failures?Date.parse(data.retry_after)>now:age>=0&&age<interval*60000))return;
       } catch { /* Missing mirror data must not suppress a refresh. */ }
       const response = await triggerGitHub(env,'cloudflare');
       if (!response.ok) {

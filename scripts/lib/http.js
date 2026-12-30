@@ -55,7 +55,17 @@ export async function httpGet(url, { timeout = 20000, retries = 1, headers = {} 
         headers: { 'user-agent': UA, accept: '*/*', ...headers },
       });
       const text = await res.body.text();
-      if (res.statusCode >= 400) throw new Error(`HTTP ${res.statusCode}`);
+      if (res.statusCode >= 400) {
+        const error = new Error(`HTTP ${res.statusCode}`);
+        // Do not log RSSHub bodies: they can contain upstream credentials.
+        if (url.startsWith('http://127.0.0.1:1200/')) {
+          error.category = /rate limit|too many requests|\b429\b/i.test(text) ? 'rate-limit'
+            : /unauthorized|invalid token|login required|\b401\b|authentication failed/i.test(text) ? 'auth'
+            : /forbidden|\b403\b/i.test(text) ? 'forbidden'
+            : /timed? ?out|ECONNRESET/i.test(text) ? 'network' : 'upstream';
+        }
+        throw error;
+      }
       return text;
     } catch (e) {
       lastErr = e;

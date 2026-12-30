@@ -54,6 +54,11 @@ jobs:
               const response = await fetch(`${check.url}?t=${Date.now()}`, { cache: 'no-store' });
               if (!response.ok) throw new Error(`HTTP ${response.status}`);
               const data = await response.json();
+              if (data.x_failures && data.retry_after) {
+                shouldRun = !(Date.parse(data.retry_after)>Date.now());
+                console.error('X retry window:',data.retry_after);
+                continue;
+              }
               const stamp = check.fields.map((field) => data[field]).find(Boolean);
               const age = Date.now() - new Date(stamp).getTime();
               const fresh = Number.isFinite(age) && age >= 0 && age < check.maxAge;
@@ -122,7 +127,7 @@ jobs:
             echo "RSSHUB_URL=http://127.0.0.1:1200" >> "$GITHUB_ENV"
           else
             echo "::warning::RSSHub 启动失败，本轮社媒会保留上一版"
-            docker logs rsshub | tail -20 || true
+            echo "::warning::RSSHub unavailable; using the previous feed and news fallback"
           fi
 
       - name: Update loan schedule and post-match data
@@ -157,11 +162,14 @@ jobs:
         run: |
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
           BASE="https://${GITHUB_REPOSITORY_OWNER}.github.io/${REPO_NAME}"
-          export PREV_SOCIAL_FEED_URL="${BASE}/data/social-feed.json"
-          export PREV_SOCIAL_STATUS_URL="${BASE}/data/social-status.json"
+          export PREV_SOCIAL_FEED_URL="${BASE}/data/social-feed.json?run=$GITHUB_RUN_ID"
+          export PREV_SOCIAL_STATUS_URL="${BASE}/data/social-status.json?run=$GITHUB_RUN_ID"
           export PREV_LEGACY_DATA_URL="${BASE}/data/items.json"
           node scripts/fetch-social-feed.js
-          jq -e 'any(.sources[]; .ok == true)' data/social-status.json >/dev/null || { echo "::error::No live social source succeeded"; exit 1; }
+          if jq -e '.x_failures > 0' data/social-status.json >/dev/null; then
+            echo "::warning::X unavailable; retaining existing posts. Check social-status.json for retry time."
+            jq '{x_failures,x_last_success,retry_after,backup: .sources[-1].ok}' data/social-status.json >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Assemble site
         id: assemble

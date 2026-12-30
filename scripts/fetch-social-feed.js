@@ -21,6 +21,16 @@ const DATA_DIR = resolve(ROOT, 'data');
 const DAYS_KEEP = 10;
 const MAX_ITEMS = 240;
 const REQUEST_DELAY_MS = 2500;
+const backup = {key:'city_xtra_news',name:'City Xtra',name_zh:'City Xtra · 网站报道',type:'gnews',site:'cityxtra.co.uk',tier:'ITK'};
+
+export function retryState(previous, xOK, now) {
+  const failures = xOK ? 0 : (Number(previous?.x_failures)||0)+1;
+  return {
+    x_failures: failures,
+    x_last_success: xOK ? now : previous?.x_last_success ?? previous?.sources?.filter(s=>s.type==='twitter'&&s.last_success).map(s=>s.last_success).sort().at(-1) ?? null,
+    retry_after: xOK ? null : new Date(Date.parse(now)+[0,15,30,60][Math.min(failures,3)]*60000).toISOString(),
+  };
+}
 
 // 这十个账号仍作为首页核心信源优先抓取；其余 X 信源从 sources.yaml 动态补入。
 export const SOCIAL_SOURCE_KEYS = Object.freeze([
@@ -135,7 +145,7 @@ export async function buildSocialFeed() {
   await initHttp();
 
   const config = YAML.parse(await readFile(resolve(ROOT, 'config/sources.yaml'), 'utf8'));
-  const sources = selectSocialSources(config);
+  const sources = [...selectSocialSources(config),backup];
   const foundCore = new Set(sources.map((source) => source.key));
   if (SOCIAL_SOURCE_KEYS.some((key) => !foundCore.has(key))) {
     throw new Error(`社媒核心信源配置不完整：缺少 ${SOCIAL_SOURCE_KEYS.filter((key) => !foundCore.has(key)).join(', ')}`);
@@ -168,17 +178,19 @@ export async function buildSocialFeed() {
 
   for (const [index, source] of sources.entries()) {
     const prior = previousStatusByKey.get(source.key);
-    if (!rsshubUrl) {
+    if(source===backup && statuses.some(s=>s.ok)) break;
+    if (source!==backup && (!rsshubUrl || (index>=4 && statuses.every(s=>s.error?.startsWith('HTTP 503'))))) {
       statuses.push({
         key: source.key, name: source.name, name_zh: SOCIAL_SOURCE_LABELS[source.key] || source.name_zh || source.name, tier: source.tier,
         type: source.type, enabled: false, ok: false, items: 0, admitted: 0,
-        last_success: prior?.last_success || null, error: 'TWITTER_AUTH_TOKEN 未启用',
+        last_success: prior?.last_success || null, error: rsshubUrl?'HTTP 503: 暂停本轮后续请求':'RSSHub 未启用',
       });
       continue;
     }
 
     try {
-      const entries = await fetchSource(source, context) || [];
+      const fetched = await fetchSource(source, context) || [];
+      const entries = source===backup ? fetched.filter(e=>Date.parse(e.published_at)>=Date.now()-48*3600000).slice(0,10) : fetched;
       const admittedBefore = incoming.length;
       for (const entry of entries) {
         if (!entry?.url || !entry?.text || Date.parse(entry.published_at) < cutoff) continue;
@@ -191,7 +203,7 @@ export async function buildSocialFeed() {
           source_name: source.name,
           source_name_zh: SOCIAL_SOURCE_LABELS[source.key] || source.name_zh || source.name,
           tier: source.tier,
-          kind: 'tweet',
+          kind: entry.kind || 'tweet',
           text: entry.text,
           text_zh: null,
           url: entry.url,
@@ -218,11 +230,13 @@ export async function buildSocialFeed() {
         type: source.type, enabled: true, ok: false, items: 0, admitted: 0,
         last_success: prior?.last_success || null, error: String(error.message || error).slice(0, 200),
       });
-      console.warn(`[social-fail] ${source.key}: ${error.message}`);
+      console.warn(`[social-fail] ${source.key}: ${error.message} ${error.category||''}`);
     }
     if (index < sources.length - 1) await wait(REQUEST_DELAY_MS);
   }
 
+  const xOK=statuses.some(s=>s.type==='twitter' && s.ok);
+  if (!xOK && !previousSocial?.items?.length) throw new Error('No previous timeline to preserve');
   incoming.sort((a, b) => Date.parse(a.published_at) - Date.parse(b.published_at));
   const merged = mergeItems(kept, incoming)
     .filter((item) => allowed.has(item.source_key))
@@ -243,6 +257,10 @@ export async function buildSocialFeed() {
   }
 
   const now = new Date().toISOString();
+  const health=retryState(previousStatus,xOK,now);
+  const overdue=!xOK && Date.now()-Date.parse(health.x_last_success || previousStatus?.last_success)>=7200000;
+  health.outage_alerted=!xOK && Boolean(previousStatus?.outage_alerted || overdue);
+  if(overdue && !previousStatus?.outage_alerted) console.warn('[social-alert] X unavailable for over two hours');
   const okCount = statuses.filter((status) => status.ok).length;
   const generatedAt = okCount > 0 ? now : (previousSocial?.generated_at || legacy?.generated_at || now);
   const sourceCatalog = sources.map((source) => ({
@@ -256,6 +274,7 @@ export async function buildSocialFeed() {
   await mkdir(DATA_DIR, { recursive: true });
   await writeFile(resolve(DATA_DIR, 'social-feed.json'), JSON.stringify({
     generated_at: generatedAt,
+    ...health,
     last_success: latestSuccess(statuses, previousStatus),
     checked_at: now,
     twitter_enabled: Boolean(rsshubUrl),
@@ -264,6 +283,7 @@ export async function buildSocialFeed() {
   }));
   await writeFile(resolve(DATA_DIR, 'social-status.json'), JSON.stringify({
     updated_at: now,
+    ...health,
     last_success: latestSuccess(statuses, previousStatus),
     sources: statuses,
   }));
