@@ -164,6 +164,9 @@ export async function buildSocialFeed() {
   const previousSocial = await loadJson('PREV_SOCIAL_FEED_URL', 'social-feed.json');
   const legacy = previousSocial || await loadJson('PREV_LEGACY_DATA_URL', 'items.json');
   const previousStatus = await loadJson('PREV_SOCIAL_STATUS_URL', 'social-status.json');
+  const lastFull=previousStatus?.last_full_scan || null;
+  const fullScan=local ? sources.every(s=>s===backup || Object.hasOwn(local.rows,s.key))
+    : !(Date.now()-Date.parse(lastFull)<29*60000);
   const previousStatusByKey = new Map((previousStatus?.sources || []).map((source) => [source.key, source]));
 
   const kept = (legacy?.items || [])
@@ -184,11 +187,11 @@ export async function buildSocialFeed() {
 
   for (const [index, source] of sources.entries()) {
     const prior = previousStatusByKey.get(source.key);
-    if(local && source!==backup && !Object.hasOwn(local.rows,source.key)){
+    if(source!==backup && (local ? !Object.hasOwn(local.rows,source.key) : !fullScan && !SOCIAL_SOURCE_KEYS.includes(source.key))){
       if(prior)statuses.push({...prior,skipped:true,admitted:0});
       continue;
     }
-    if(source===backup && statuses.some(s=>s.ok)) break;
+    if(source===backup && statuses.some(s=>s.ok&&!s.skipped)) break;
     if (!local && source!==backup && (!rsshubUrl || (index>=4 && statuses.every(s=>s.error?.startsWith('HTTP 503'))))) {
       statuses.push({
         key: source.key, name: source.name, name_zh: SOCIAL_SOURCE_LABELS[source.key] || source.name_zh || source.name, tier: source.tier,
@@ -274,6 +277,7 @@ export async function buildSocialFeed() {
 
   const now = new Date().toISOString();
   const health=retryState(previousStatus,xOK,local?.at || now);
+  health.last_full_scan=fullScan && xOK ? local?.at || new Date(startedAt).toISOString() : lastFull;
   if(local)health.local_sync={at:local.at,mode:local.manual?'first':'scheduled',checked:Object.keys(local.rows).length,ok:statuses.filter(s=>!s.skipped&&s.ok).length,added:incoming.length};
   const overdue=!xOK && Date.now()-Date.parse(health.x_last_success || previousStatus?.last_success)>=7200000;
   health.outage_alerted=!xOK && Boolean(previousStatus?.outage_alerted || overdue);

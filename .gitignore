@@ -1,4 +1,5 @@
 node_modules/
+.local-rsshub/
 data/*.json
 !data/loan-watch.json
 !data/first-team-analysis.json

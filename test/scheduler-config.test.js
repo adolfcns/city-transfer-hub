@@ -10,9 +10,9 @@ const watchdogText = fs.readFileSync('.github/workflows/social-watchdog.yml', 'u
 const watchdog = YAML.parse(watchdogText);
 const workerConfig = fs.readFileSync('cloudflare/wrangler.toml', 'utf8');
 
-test('冬窗全天更新，夜间半小时，白天每小时', () => {
+test('GitHub 全天每十分钟检查本机更新，保留独立 Worker 兜底', () => {
   assert.ok(workerConfig.includes('["18,48 0,9-23 * * *", "18 1-8 * * *"]'));
-  assert.deepEqual(workflow.on.schedule.map(s=>s.cron), ['23,53 0,9-23 * * *','23 1-8 * * *']);
+  assert.deepEqual(workflow.on.schedule.map(s=>s.cron), ['5,15,25,35,45,55 * * * *']);
   assert.match(workflowText, /cp static\/winter.html site\/index.html/);
   assert.equal(workflow.on.workflow_dispatch.inputs.source.default,'manual');
   assert.equal(workflow.concurrency['cancel-in-progress'], false);
@@ -48,7 +48,7 @@ test('GitHub 检查社媒新鲜度，定时抓取不重复部署互动 Worker', 
     "${{ needs.freshness-check.outputs.should_run == 'true' }}",
   );
   assert.match(workflowText, /data\.retry_after/);
-  assert.match(workflowText, /50 : 20/);
+  assert.match(workflowText, /const minutes = 10;/);
   assert.match(workflowText, /Update loan schedule and post-match data/);
   assert.match(workflowText, /WINTER_ONLY: 'true'/);
   assert.match(workflowText, /Update first-team post-match analysis/);

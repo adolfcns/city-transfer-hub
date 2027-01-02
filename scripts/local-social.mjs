@@ -10,7 +10,7 @@ import {fetchSource} from './lib/sources.js';
 import {mapLimit} from './lib/http.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
-const local=path.join(process.env.LOCALAPPDATA,'CityTransferHub','rsshub-local');
+const local=path.join(root,'.local-rsshub');
 const log=msg=>fs.appendFileSync(path.join(local,'sync.log'),new Date().toISOString()+' '+msg+'\n');
 const gh=path.join(process.env.LOCALAPPDATA,'Programs','GitHub CLI','bin','gh.exe');
 const base='http://127.0.0.1:1200';
@@ -22,8 +22,10 @@ async function start(){
   if(await ready())return;
   const proc=spawn(path.join(local,'node_modules/node-win-x64/bin/node.exe'),['local.mjs'],
     {cwd:local,windowsHide:true,detached:true,stdio:'ignore'});
+  let failed=false;
+  proc.on('error',()=>{failed=true});
   proc.unref();
-  for(let i=0;i<30;i++){await wait(1000);if(await ready())return}
+  for(let i=0;i<100&&!failed;i++){await wait(1000);if(await ready())return}
   throw Error('RSSHub unavailable');
 }
 const state=path.join(local,'last-full.txt');
@@ -31,12 +33,12 @@ const manual=process.argv.includes('--first');
 async function run(){
   const full=manual||!fs.existsSync(state)||Date.now()-Number(fs.readFileSync(state,'utf8'))>=29*60000;
   log('start '+(manual?'first':'scheduled')+' '+(full?'all':'core'));
-  await start();
+  const available=await start().then(()=>true,()=>{log('RSSHub unavailable; cloud fallback');return false});
   const config=YAML.parse(fs.readFileSync(path.join(root,'config/sources.yaml'),'utf8'));
   const matchers=makeMatchers(config);
   const sources=selectSocialSources(config)
     .filter(s=>full||SOCIAL_SOURCE_KEYS.includes(s.key));
-  const rows=await mapLimit(sources,3,async s=>{
+  const rows=await mapLimit(available?sources:[],3,async s=>{
     try{
       const items=await fetchSource({...s,keyword_fallback:'',route_params:''},{rsshubUrl:base});
       return [s.key,items.filter(i=>i.text&&i.url&&Date.parse(i.published_at)>Date.now()-864000000).slice(0,6)

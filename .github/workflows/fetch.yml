@@ -11,8 +11,7 @@ on:
         type: string
         required: false
   schedule:
-    - cron: '23,53 0,9-23 * * *'
-    - cron: '23 1-8 * * *'
+    - cron: '5,15,25,35,45,55 * * * *'
   push:
     branches: [main]
 
@@ -46,10 +45,9 @@ jobs:
           fi
 
           DECISION="$(node --input-type=module <<'NODE'
-          const hour = new Date().getUTCHours();
-          const minutes = hour >= 1 && hour <= 8 ? 50 : 20;
+          const minutes = 10;
           const checks = [
-            { name: 'Social', url: process.env.SOCIAL_STATUS_URL, maxAge: minutes * 60000, fields: ['last_success'] },
+            { name: 'Social', url: process.env.SOCIAL_STATUS_URL, maxAge: minutes * 60000, fields: ['x_last_success','last_success'] },
           ];
           let shouldRun = false;
           for (const check of checks) {
