@@ -150,7 +150,7 @@ function matchOutcome(match) {
   return '平';
 }
 
-function baseMatch(match) {
+export function baseMatch(match) {
   return {
     id: String(match.id),
     date: asIso(match?.matchDate?.utcTime || match?.date),
@@ -447,7 +447,7 @@ export function matchFromDetails(details, schedule, player) {
   };
 }
 
-function configuredPlayer(configPlayer, previousPlayer, now) {
+export function configuredPlayer(configPlayer, previousPlayer, now) {
   const matches = [...(previousPlayer?.matches || [])]
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))
     .slice(0, 60);

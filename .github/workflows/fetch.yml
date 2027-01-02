@@ -133,12 +133,14 @@ jobs:
           fi
 
       - name: Update loan schedule and post-match data
-        if: ${{ env.SITE_CLOSED != 'true' && env.WINTER_ONLY != 'true' }}
+        if: ${{ env.SITE_CLOSED != 'true' }}
+        continue-on-error: true
+        timeout-minutes: 3
         run: |
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
           BASE="https://${GITHUB_REPOSITORY_OWNER}.github.io/${REPO_NAME}"
-          export PREV_LOAN_WATCH_URL="${BASE}/data/loan-watch.json"
-          node scripts/fetch-loan-watch.js
+          export PREV_LOAN_WATCH_URL="${BASE}/data/loan-watch.json?run=$GITHUB_RUN_ID"
+          node scripts/loan-profiles.mjs
 
       - name: Update first-team post-match analysis
         if: ${{ env.SITE_CLOSED != 'true' && env.WINTER_ONLY != 'true' }}
@@ -183,6 +185,8 @@ jobs:
           if [ "$SITE_CLOSED" != "true" ]; then
             mkdir -p site/data
             cp static/winter.html site/index.html
+            cp data/loan-watch.json site/data/
+            sed -i "s/__BUILD_VERSION__/${GITHUB_SHA}/g" site/loans.html
             if [ ! -s data/social-feed.json ]; then
               for base in https://adolfcns.github.io/city-transfer-hub https://city-transfer-hub.pages.dev; do
                 if curl -fsSL --max-time 15 "$base/data/social-feed.json?run=$GITHUB_RUN_ID" -o data/social-feed.json && jq -e '.items | type == "array"' data/social-feed.json >/dev/null; then

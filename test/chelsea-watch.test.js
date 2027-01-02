@@ -120,7 +120,7 @@ test('首页切换为十源曼城社媒，蓝月在外保留独立入口', () =>
   assert.match(startup, /loadLoanWatchHome\(\)/);
   assert.match(startup, /loadData\(false\)/);
   assert.doesNotMatch(startup, /renderChelseaWatchModule\(|renderSeasonBlessingModule\(/);
-  assert.match(workflow, /node scripts\/fetch-loan-watch\.js/);
+  assert.match(workflow, /node scripts\/loan-profiles\.mjs/);
   assert.match(workflow, /node scripts\/fetch-social-feed\.js/);
   assert.doesNotMatch(workflow, /node scripts\/fetch\.js|PREV_CHELSEA_WATCH_URL/);
 });

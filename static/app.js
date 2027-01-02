@@ -4,7 +4,7 @@
 // ---------------- 配置 ----------------
 const REQUESTED_PAGE_VIEW = new URLSearchParams(window.location.search).get('view');
 const PAGE_VIEW = ['loans', 'analysis', 'preview', 'internationals'].includes(REQUESTED_PAGE_VIEW) ? REQUESTED_PAGE_VIEW : 'social';
-const IS_LOAN_PAGE = PAGE_VIEW === 'loans';
+const IS_LOAN_PAGE = PAGE_VIEW === 'loans' || document.body.dataset.standalone === 'loans';
 const IS_ANALYSIS_PAGE = PAGE_VIEW === 'analysis';
 const IS_PREVIEW_PAGE = PAGE_VIEW === 'preview';
 const IS_INTERNATIONALS_PAGE = PAGE_VIEW === 'internationals';
@@ -7525,7 +7525,10 @@ function mockItems() {
 }
 
 // ---------------- 启动 ----------------
-if (document.body.classList.contains('site-closed')) {
+if (document.body.dataset.standalone === 'loans') {
+  loadLoanWatchHome();
+  setInterval(()=>{if(!document.hidden)loadLoanWatchHome()},600000);
+} else if (document.body.classList.contains('site-closed')) {
   document.body.dataset.page = 'closed';
 } else {
   configurePageMode();

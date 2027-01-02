@@ -129,15 +129,18 @@ test('按位置提取赛后关键指标并累计本赛季历史比赛', () => {
   ]), { appearances: 2, minutes: 120, goals: 1, assists: 1, average_rating: 7 });
 });
 
-test('保留赛程驱动与每日安全额度，暂停期关闭自动触发', () => {
+test('冬窗独立外租页紧跟战术室，使用球员页更新赛程', () => {
   assert.equal(config.schedule_refresh_hours, 24);
   assert.equal(config.estimated_match_duration_hours, 2);
   assert.equal(config.post_match_fetch_delay_hours, 1);
   assert.equal(config.provider_daily_limit, 95);
   assert.match(workflow, /export PREV_LOAN_WATCH_URL/);
-  assert.match(workflow, /node scripts\/fetch-loan-watch\.js/);
+  assert.match(workflow, /node scripts\/loan-profiles\.mjs/);
+  assert.match(fs.readFileSync('static/winter.html','utf8'), /战术室<\/a><a href="loans.html">蓝月在外/);
+  assert.match(fs.readFileSync('static/loans.html','utf8'), /id="loan-watch-home"/);
   assert.doesNotMatch(workflow, /node scripts\/fetch\.js/);
-  assert.match(workflow, /Update loan schedule and post-match data\s+if: .*WINTER_ONLY != 'true'/);
+  assert.match(workflow, /Update loan schedule and post-match data\s+if: .*SITE_CLOSED != 'true' }}/);
+  assert.match(workflow, /cp data\/loan-watch.json site\/data\//);
   assert.match(app, /只统计本赛季租借生效后的比赛。/);
   assert.match(app, /赛程表 · 近24小时赛果/);
   assert.match(app, /upcomingSchedule\.open = true/);
