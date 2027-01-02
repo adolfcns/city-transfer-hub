@@ -10,6 +10,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
+import {gunzipSync} from 'node:zlib';
 import { initHttp, httpGet } from './lib/http.js';
 import { fetchSource } from './lib/sources.js';
 import { htmlToText } from './lib/rss.js';
@@ -142,6 +143,11 @@ function latestSuccess(statusList, previousStatus) {
 
 export async function buildSocialFeed() {
   const startedAt = Date.now();
+  const local=process.env.LOCAL_SNAPSHOT?JSON.parse(gunzipSync(Buffer.from(process.env.LOCAL_SNAPSHOT,'base64'),{maxOutputLength:1500000})):null;
+  if(local){
+    if(!local.rows || !(Math.abs(startedAt-Date.parse(local.at))<1800000))throw Error('Invalid or expired local snapshot');
+    console.log('[local] '+local.at+' '+(local.manual?'first':'scheduled')+' sources='+Object.keys(local.rows).length);
+  }
   await initHttp();
 
   const config = YAML.parse(await readFile(resolve(ROOT, 'config/sources.yaml'), 'utf8'));
@@ -178,8 +184,12 @@ export async function buildSocialFeed() {
 
   for (const [index, source] of sources.entries()) {
     const prior = previousStatusByKey.get(source.key);
+    if(local && source!==backup && !Object.hasOwn(local.rows,source.key)){
+      if(prior)statuses.push({...prior,skipped:true,admitted:0});
+      continue;
+    }
     if(source===backup && statuses.some(s=>s.ok)) break;
-    if (source!==backup && (!rsshubUrl || (index>=4 && statuses.every(s=>s.error?.startsWith('HTTP 503'))))) {
+    if (!local && source!==backup && (!rsshubUrl || (index>=4 && statuses.every(s=>s.error?.startsWith('HTTP 503'))))) {
       statuses.push({
         key: source.key, name: source.name, name_zh: SOCIAL_SOURCE_LABELS[source.key] || source.name_zh || source.name, tier: source.tier,
         type: source.type, enabled: false, ok: false, items: 0, admitted: 0,
@@ -192,7 +202,9 @@ export async function buildSocialFeed() {
       const route=source.type!=='twitter'?source:
         process.env.X_ROUTE==='account'?{...source,route_params:source.route_params||'count=20'}:
         process.env.X_ROUTE==='public'?{...source,route_params:'',keyword_fallback:''}:source;
-      const fetched = await fetchSource(route, context) || [];
+      const fetched = local && source!==backup ? local.rows[source.key].filter(e=>
+        typeof e.text==='string' && e.text.length<=1200 && /^https:\/\/(?:www\.)?(?:x|twitter)\.com\/\w+\/status\/\d+$/i.test(e.url)
+        && Date.parse(e.published_at)<=startedAt+60000) : await fetchSource(route, context) || [];
       const entries = source===backup ? fetched.filter(e=>Date.parse(e.published_at)>=Date.now()-48*3600000).slice(0,10) : fetched;
       const admittedBefore = incoming.length;
       for (const entry of entries) {
@@ -219,11 +231,11 @@ export async function buildSocialFeed() {
         });
       }
       const admitted = incoming.length - admittedBefore;
-      const empty = entries.length === 0;
+      const empty = entries.length === 0 && !(local && local.rows[source.key]?.some(e=>e.seen===true));
       statuses.push({
         key: source.key, name: source.name, name_zh: SOCIAL_SOURCE_LABELS[source.key] || source.name_zh || source.name, tier: source.tier,
         type: source.type, enabled: true, ok: !empty, items: entries.length, admitted,
-        last_success: empty ? prior?.last_success || null : new Date().toISOString(),
+        last_success: empty ? prior?.last_success || null : local && source!==backup ? local.at : new Date().toISOString(),
         error: empty ? '上游返回空时间线，已保留历史' : null,
       });
       console.log(`[social] ${source.key}: 抓 ${entries.length} / 新入 ${admitted}`);
@@ -235,10 +247,11 @@ export async function buildSocialFeed() {
       });
       console.warn(`[social-fail] ${source.key}: ${error.message} ${error.category||''}`);
     }
-    if (index < sources.length - 1) await wait(REQUEST_DELAY_MS);
+    if (!local && index < sources.length - 1) await wait(REQUEST_DELAY_MS);
   }
 
-  const xOK=statuses.some(s=>s.type==='twitter' && s.ok);
+  const xOK=statuses.some(s=>s.type==='twitter' && s.ok && !s.skipped);
+  if(local && !xOK)throw Error('No valid local posts');
   if (!xOK && !previousSocial?.items?.length) throw new Error('No previous timeline to preserve');
   incoming.sort((a, b) => Date.parse(a.published_at) - Date.parse(b.published_at));
   const merged = mergeItems(kept, incoming)
@@ -260,7 +273,8 @@ export async function buildSocialFeed() {
   }
 
   const now = new Date().toISOString();
-  const health=retryState(previousStatus,xOK,now);
+  const health=retryState(previousStatus,xOK,local?.at || now);
+  if(local)health.local_sync={at:local.at,mode:local.manual?'first':'scheduled',checked:Object.keys(local.rows).length,ok:statuses.filter(s=>!s.skipped&&s.ok).length,added:incoming.length};
   const overdue=!xOK && Date.now()-Date.parse(health.x_last_success || previousStatus?.last_success)>=7200000;
   health.outage_alerted=!xOK && Boolean(previousStatus?.outage_alerted || overdue);
   if(overdue && !previousStatus?.outage_alerted) console.warn('[social-alert] X unavailable for over two hours');
@@ -280,13 +294,13 @@ export async function buildSocialFeed() {
     ...health,
     last_success: latestSuccess(statuses, previousStatus),
     checked_at: now,
-    twitter_enabled: Boolean(rsshubUrl),
+    twitter_enabled: Boolean(local||rsshubUrl),
     sources: sourceCatalog,
     items: merged,
   }));
   await writeFile(resolve(DATA_DIR, 'social-status.json'), JSON.stringify({
     updated_at: now,
-    x_route: process.env.X_ROUTE || 'default',
+    x_route: local?'local':process.env.X_ROUTE || 'default',
     ...health,
     last_success: latestSuccess(statuses, previousStatus),
     sources: statuses,
