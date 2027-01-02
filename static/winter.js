@@ -27,12 +27,13 @@ function track(i){
 function card(i){
   if(i.live){
     const clean=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-    return '<article><div class="meta"><span class="tag">'+i.type+'</span>'+clean(i.source)+' · '+clean(i.time)+'</div><p>'+clean(i.body)+'</p><div class="tools"><a class="link" href="'+clean(i.url)+'" target="_blank" rel="noopener">查看原文 ↗</a>'+button('save',saved.has(i.id)?'★ 已收藏':'☆ 收藏',i.id)+button('share','↗ 分享',i.id)+'</div></article>';
+    return '<article><div class="meta"><span class="tag">'+i.type+'</span>'+clean(i.source)+' · '+clean(i.time)+'</div><p>'+clean(i.body)+'</p>'+tweetReactions.bar(i.id.slice(2))+'<div class="tools"><a class="link" href="'+clean(i.url)+'" target="_blank" rel="noopener">查看原文 ↗</a>'+button('save',saved.has(i.id)?'★ 已收藏':'☆ 收藏',i.id)+button('share','↗ 分享',i.id)+'</div></article>';
   }
   if(i.url)return '<article><div class="meta"><span class="tag">'+i.type+'</span>'+i.source+' · '+i.time+'</div><h3>'+i.title+'</h3><p>'+i.body+'</p><div class="tools"><a class="link" target="_blank" rel="noopener" href="'+i.url+'">查看原文 ↗</a><a class="link" href="'+(i.type==='比赛'?'#tactics':'#case')+'">'+(i.type==='比赛'?'聊战术':'专题')+'</a>'+button('save',saved.has(i.id)?'★ 已收藏':'☆ 收藏',i.id)+button('share','↗ 分享',i.id)+'</div></article>';
   return '<article><div class="meta"><span class="tag '+(i.type==='离队'?'out':'')+'">'+i.type+'</span>'+i.source+' · 示例　'+i.time+'</div><h3>'+i.title+'</h3><p>'+i.body+'</p><div class="tools">'+button('detail','转会进度 →',i.id)+button('save',saved.has(i.id)?'★ 已收藏':'☆ 收藏',i.id)+button('share','↗ 分享',i.id)+'</div></article>';
 }
 function list(){
+  tweetReactions.schedule();
   const rows=[...entries,...reports].filter(i=>(page()!=='mine'||saved.has(i.id))&&
     (filter==='全部'||(filter==='新闻'&&!i.live)||(filter==='ITK'&&i.itk)||i.type===filter||i.source===filter||(filter==='关注'&&follows.has(i.id)))&&
     [i.player,i.title,i.body,i.source].join(' ').toLowerCase().includes(query.toLowerCase()));
@@ -80,6 +81,7 @@ function render(){
   $('.hero').hidden=p!=='news';
   const content=$('#content');
   if(p==='case'){
+    tweetReactions.schedule();
     content.innerHTML='<section class="panel"><a class="link" href="#news">← 情报站</a><h2>114｜曼城财务案</h2><p class="note">专题资料截至 2026 年 12 月 22 日 · 社媒动态请核对原文</p>'+[...entries,...reports].filter(i=>i.type==='114专题').map(card).join('')+'</section>';
     return;
   }

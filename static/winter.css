@@ -1,3 +1,13 @@
+.tweet-votes{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+.tweet-votes button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:39px;min-height:36px;padding:3px 8px;border:1px solid #cde1ec;border-radius:20px;color:#214860;background:#f5fafd;font-size:17px;cursor:pointer}
+.tweet-votes button{background:linear-gradient(#fff,#edf7fd);box-shadow:0 2px 4px #1238580a;transition:background .16s,box-shadow .16s}
+.tweet-votes button span{transition:transform .16s}
+.tweet-votes button[aria-pressed=true]{background:#d9f2ff;border-color:#1889bd;color:#075378;box-shadow:0 0 0 2px #62c7ed33}
+.tweet-votes button[aria-pressed=true] span{transform:scale(1.12)}
+@media(hover:hover){.tweet-votes button:hover span{transform:translateY(-2px) scale(1.16)}}
+@media(max-width:500px){.tweet-votes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:310px;gap:4px}.tweet-votes button{padding:2px;gap:2px;min-height:38px}.tweet-votes button b{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.tweet-votes button span{transition:none;transform:none!important}}
+.tweet-votes b{font-size:13px;font-variant-numeric:tabular-nums}
 *{box-sizing:border-box}
 #invites .share-intro{font-size:17px;font-weight:700;line-height:1.7;color:#103e61;margin:10px 0 16px}
 #invites .boardTools button:first-child{background:#07476c;color:white}
